@@ -50,7 +50,9 @@ class RetrainingTrigger:
         """
         drift_report = self.detector.detect(reference_data, current_data)
         drift_share = float(drift_report.get("drift_share", 0.0))
-        should_retrain = bool(drift_report.get("dataset_drift") or drift_share > self.drift_threshold)
+        should_retrain = bool(
+            drift_report.get("dataset_drift") or drift_share > self.drift_threshold
+        )
 
         if not should_retrain:
             log.info("Drift within acceptable bounds; retraining skipped", drift_share=drift_share)
@@ -85,7 +87,9 @@ class RetrainingTrigger:
         prod_before = self.registry.get_production(model_type)
         prod_auc = float(prod_before.get("val_auc", 0.0)) if prod_before else 0.0
 
-        result = pipeline.run(model_type=model_type, n_samples=n_samples, promote_to_production=False)
+        result = pipeline.run(
+            model_type=model_type, n_samples=n_samples, promote_to_production=False
+        )
         new_auc = float(result.get("val_auc", 0.0))
         promoted = (prod_before is None) or ((new_auc - prod_auc) >= self.auc_delta)
 

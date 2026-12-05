@@ -66,7 +66,10 @@ class AlertManager:
                     f"Drift share {share:.1%} exceeded threshold {self.drift_threshold:.1%} "
                     f"({len(drift_report.get('drifted_features', []))} features drifted)."
                 ),
-                metadata={"drift_share": share, "drifted_features": drift_report.get("drifted_features", [])[:10]},
+                metadata={
+                    "drift_share": share,
+                    "drifted_features": drift_report.get("drifted_features", [])[:10],
+                },
             )
         return None
 
@@ -75,7 +78,10 @@ class AlertManager:
             return self.emit(
                 severity="medium",
                 title="High Inference Latency",
-                message=f"p95 latency ({p95_ms:.1f} ms) exceeded {self.latency_p95_threshold_ms:.1f} ms.",
+                message=(
+                    f"p95 latency ({p95_ms:.1f} ms) exceeded "
+                    f"{self.latency_p95_threshold_ms:.1f} ms."
+                ),
                 metadata={"p95_ms": p95_ms},
             )
         return None

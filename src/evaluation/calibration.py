@@ -5,7 +5,6 @@ and calibration diagnostics (ECE, Brier score, reliability plots).
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any, Literal
 
@@ -52,7 +51,7 @@ class ProbabilityCalibrator:
         self._calibrator: Any = None
         self._is_fitted = False
 
-    def fit(self, scores: np.ndarray, y_true: np.ndarray) -> "ProbabilityCalibrator":
+    def fit(self, scores: np.ndarray, y_true: np.ndarray) -> ProbabilityCalibrator:
         """Fit calibrator on validation scores and ground-truth binary labels."""
         s = np.clip(np.asarray(scores, dtype=np.float64), 1e-6, 1.0 - 1e-6)
         y = np.asarray(y_true, dtype=np.int32)
@@ -91,7 +90,7 @@ class ProbabilityCalibrator:
         joblib.dump({"method": self.method, "calibrator": self._calibrator}, out)
 
     @classmethod
-    def load(cls, path: str | Path) -> "ProbabilityCalibrator":
+    def load(cls, path: str | Path) -> ProbabilityCalibrator:
         """Load persisted calibrator from disk."""
         payload = joblib.load(path)
         obj = cls(method=payload["method"])

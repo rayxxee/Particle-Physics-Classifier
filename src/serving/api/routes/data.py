@@ -40,8 +40,16 @@ async def data_summary(request: Request) -> dict[str, Any]:
             if hi <= lo:
                 hi = lo + 1.0
             edges = np.linspace(lo, hi, 17)
-            sig_vals = ref_df.loc[ref_df["label"] == 1, col].dropna().to_numpy() if "label" in ref_df else vals
-            bkg_vals = ref_df.loc[ref_df["label"] == 0, col].dropna().to_numpy() if "label" in ref_df else vals
+            sig_vals = (
+                ref_df.loc[ref_df["label"] == 1, col].dropna().to_numpy()
+                if "label" in ref_df
+                else vals
+            )
+            bkg_vals = (
+                ref_df.loc[ref_df["label"] == 0, col].dropna().to_numpy()
+                if "label" in ref_df
+                else vals
+            )
             sig_cnt, _ = np.histogram(sig_vals, bins=edges)
             bkg_cnt, _ = np.histogram(bkg_vals, bins=edges)
 

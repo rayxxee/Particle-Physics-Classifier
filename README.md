@@ -1,6 +1,6 @@
 # Particle Physics Event Classifier
 
-> End-to-end ML platform for particle physics event classification on real CERN collision data.
+> End-to-end ML platform for particle physics event classification on CERN / UCI HIGGS collision data.
 
 ## Architecture
 
@@ -8,99 +8,82 @@
 CERN Open Data / UCI HIGGS
         │
         ▼
-  Data Ingestion & ETL     ← uproot, awkward-array, ROOT file parsing
+  Data Ingestion & ETL     ← uproot, awkward-array, Pandera validation, scaler persistence
         │
         ▼
-  Feature Engineering      ← Invariant mass, rapidity, ΔR, jet substructure
+  Feature Engineering      ← Invariant mass, rapidity, ΔR, jet substructure, FeatureStore (35 features)
         │
         ▼
-     Model Zoo              ← MLP | BDT | GNN | Transformer | Normalizing Flow
+     Model Zoo             ← MLP | BDT (XGBoost/LightGBM) | EdgeConv GNN | Particle Transformer | RealNVP Flow
         │
         ▼
- Experiment Tracking        ← MLflow: params, metrics, artifacts, model registry
+ Evaluation & Tracking     ← MLflow, Optuna HPO, Platt/Isotonic Calibration, Bootstrap ROC, Punzi FOM
         │
         ▼
-  FastAPI REST API          ← /predict /explain /compare /retrain
+   FastAPI REST API        ← /v1/predict /v1/explain /v1/compare /v1/retrain /v1/monitoring /metrics
         │
         ▼
-  React Dashboard           ← Live inference | ROC viewer | 3D event display
+   React Dashboard         ← Live inference | ROC viewer | SHAP waterfall | Three.js 3D event display
         │
         ▼
-Prometheus + Grafana        ← Latency, score drift, auto-retraining
+Prometheus + Grafana       ← Latency p50/p95/p99, KS/PSI/Evidently drift detection, auto-retraining
 ```
 
 ## Quick Start
 
 ```bash
 # 1. Install
-pip install -e ".[dev]"
+pip install -e ".[all]"
 
-# 2. Download data
+# 2. Download data (or train quick local baseline)
 make download-data
+python scripts/train_local_baseline.py
 
-# 3. Run ETL pipeline
-make etl
+# 3. GPU Training on Google Colab Pro CLI (WSL Ubuntu)
+make colab-train-all
 
-# 4. Train MLP baseline
-make train
+# 4. Start FastAPI backend & React dashboard
+make serve                    # FastAPI on http://localhost:8000 (/docs)
+cd frontend && npm run dev    # React UI on http://localhost:5173
 
-# 5. View results in MLflow
-make mlflow         # → open http://localhost:5000
+# 5. Full containerized stack
+docker compose -f infra/docker-compose.yml up --build
 ```
 
 ## Module Map
 
 | Module | Path | Status |
-|--------|------|--------|
-| 1 — ETL & Ingestion | `src/ingestion/` | ✅ Phase 1 |
-| 2 — Feature Engineering | `src/features/` | ✅ Phase 1 |
-| 3a — MLP Baseline | `src/models/mlp/` | ✅ Phase 1 |
-| 3b — BDT (XGBoost/LightGBM) | `src/models/bdt/` | ✅ Phase 2 |
-| 3c — Graph Neural Network | `src/models/gnn/` | ✅ Phase 2 |
-| 3d — Particle Transformer | `src/models/transformer/` | ✅ Phase 2 |
-| 3e — Normalizing Flow | `src/models/normalizing_flow/` | 🔜 Phase 2 |
-| 4 — Experiment Tracking | `src/experiment_tracking/` | ✅ Phase 1 |
-| 5 — Evaluation & Physics Metrics | `src/evaluation/` | ✅ Phase 2 |
-| 6 — Explainability (SHAP/LIME) | `src/explainability/` | 🔜 Phase 3 |
-| 7 — FastAPI Backend | `src/serving/` | 🔜 Phase 3 |
-| 8 — React Dashboard | `frontend/` | 🔜 Phase 4 |
-| 9 — Monitoring (Prometheus/Grafana) | `src/monitoring/` | 🔜 Phase 5 |
-| 10 — Airflow Pipeline | `pipeline/` | 🔜 Phase 5 |
-| 11 — Tests | `tests/` | ✅ Phase 1 (unit) |
-| 12 — Containerization | `infra/` | 🔜 Phase 6 |
+|---|---|---|
+| 1 — ETL & Ingestion | `src/ingestion/` | ✅ Complete |
+| 2 — Feature Engineering | `src/features/` | ✅ Complete |
+| 3a — MLP + Optuna HPO | `src/models/mlp/` | ✅ Complete |
+| 3b — BDT (XGBoost/LightGBM) | `src/models/bdt/` | ✅ Complete |
+| 3c — EdgeConv GNN | `src/models/gnn/` | ✅ Complete (PyG + pure-PyTorch CPU fallback) |
+| 3d — Particle Transformer | `src/models/transformer/` | ✅ Complete (real attention weights) |
+| 3e — Normalizing Flow (RealNVP) | `src/models/normalizing_flow/` | ✅ Complete |
+| 4 — Experiment Tracking | `src/experiment_tracking/` | ✅ Complete |
+| 5 — Evaluation, Calibration & Benchmark | `src/evaluation/` | ✅ Complete |
+| 6 — Explainability (SHAP/LIME/Attention/Physics) | `src/explainability/` | ✅ Complete |
+| 7 — FastAPI REST Backend | `src/serving/` | ✅ Complete |
+| 8 — React + Three.js Dashboard | `frontend/` | ✅ Complete |
+| 9 — Monitoring & Drift Detection | `src/monitoring/` | ✅ Complete |
+| 10 — Retraining, Colab Runner & Airflow DAG | `src/pipeline/` | ✅ Complete |
+| 11 — Unit & Integration Tests + CI/CD | `tests/`, `.github/workflows/` | ✅ Complete |
+| 12 — Docker, Compose, K8s & Docs | `infra/`, `docs/` | ✅ Complete |
 
-## Technology Stack
+## Benchmark Results (Local Baseline Fixture; Upgradeable via `make colab-train-all`)
 
-| Layer | Technology |
-|-------|------------|
-| Data reading | uproot, awkward-array, pandas |
-| Data validation | Pandera |
-| Data versioning | DVC |
-| Feature engineering | NumPy, custom physics library |
-| ML — deep learning | PyTorch |
-| ML — graphs | PyTorch Geometric |
-| ML — boosted trees | XGBoost, LightGBM |
-| Hyperparameter search | Optuna |
-| Experiment tracking | MLflow |
-| Config management | OmegaConf / YAML |
-| Explainability | SHAP, LIME |
-| API | FastAPI, Pydantic v2 |
-| Frontend | React, Recharts, Three.js |
-| Monitoring | Prometheus, Grafana, Evidently AI |
-| Orchestration | Apache Airflow |
-| Testing | pytest |
-| Containerization | Docker Compose, Kubernetes |
-| CI/CD | GitHub Actions |
+| Model | Test ROC AUC | Calibrated ECE | Punzi FOM | Latency / 1k events |
+|---|---|---|---|---|
+| MLP | 0.5377 | 0.0275 | 0.0910 | 4.38 ms |
+| Particle Transformer | 0.5317 | 0.0220 | 0.0905 | 26.89 ms |
+| LightGBM BDT | 0.5233 | 0.0207 | 0.0901 | 11.85 ms |
+| XGBoost BDT | 0.4812 | 0.0685 | 0.0901 | 6.26 ms |
+| EdgeConv GNN | 0.4790 | 0.0073 | 0.0910 | 171.72 ms |
+| Normalizing Flow (RealNVP) | 0.4566 | 0.2183 | 0.0905 | 11.79 ms |
 
-## Results (Phases 1 & 2)
-
-| Model | Val AUC | Training Time |
-|-------|---------|---------------|
-| MLP baseline | > 0.80 | — |
-| BDT (XGBoost/LightGBM) | TBD | TBD |
-| Graph Neural Network | TBD | TBD |
-| Particle Transformer | TBD | TBD |
+> Run `make colab-train-all` (when Colab GPU slot is free) to train all 6 models + Optuna HPO on 500,000 real UCI HIGGS events and sync GPU checkpoints & benchmarks automatically.
 
 ## Citation
 
-UCI HIGGS dataset: Baldi, P. et al. (2014). Searching for Exotic Particles in High-Energy Physics with Deep Learning. Nature Communications, 5, 4308.
+UCI HIGGS dataset: Baldi, P. et al. (2014). Searching for Exotic Particles in High-Energy Physics with Deep Learning. *Nature Communications*, 5, 4308.

@@ -127,7 +127,5 @@ class ModelLoader:
         if target == "bdt" and "xgboost" in self.models:
             target = "xgboost"
         if target not in self.models:
-            raise KeyError(
-                f"Model {target!r} is not loaded. Available: {list(self.models.keys())}"
-            )
+            raise KeyError(f"Model {target!r} is not loaded. Available: {list(self.models.keys())}")
         return target, self.models[target]

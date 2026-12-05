@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from sklearn.metrics import average_precision_score, brier_score_loss, roc_auc_score, roc_curve
+from sklearn.metrics import average_precision_score, brier_score_loss, roc_curve
 
 from src.evaluation.calibration import compute_ece
 from src.evaluation.roc_analysis import bootstrap_roc_ci, plot_multi_model_roc

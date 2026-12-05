@@ -41,7 +41,9 @@ def test_models_and_compare_endpoints(client: TestClient):
     assert "roc_curves" in compare_data
 
 
-@pytest.mark.parametrize("model_name", ["mlp", "xgboost", "lightgbm", "gnn", "transformer", "normalizing_flow"])
+@pytest.mark.parametrize(
+    "model_name", ["mlp", "xgboost", "lightgbm", "gnn", "transformer", "normalizing_flow"]
+)
 def test_predict_all_models(client: TestClient, model_name: str):
     payload = {"features": [0.5] * 28, "model": model_name}
     resp = client.post("/v1/predict", json=payload)
@@ -84,14 +86,18 @@ def test_predict_validation_422(client: TestClient):
 
 
 def test_explain_xgboost_and_transformer(client: TestClient):
-    r_xgb = client.post("/v1/explain", json={"features": [0.3] * 28, "model": "xgboost", "top_k": 5})
+    r_xgb = client.post(
+        "/v1/explain", json={"features": [0.3] * 28, "model": "xgboost", "top_k": 5}
+    )
     assert r_xgb.status_code == 200
     b_xgb = r_xgb.json()
     assert len(b_xgb["top_features"]) == 5
     assert len(b_xgb["physics_notes"]) >= 1
     assert len(b_xgb["shap_values"]) >= 28
 
-    r_trf = client.post("/v1/explain", json={"features": [0.3] * 28, "model": "transformer", "top_k": 4})
+    r_trf = client.post(
+        "/v1/explain", json={"features": [0.3] * 28, "model": "transformer", "top_k": 4}
+    )
     assert r_trf.status_code == 200
     b_trf = r_trf.json()
     assert b_trf["attention"] is not None

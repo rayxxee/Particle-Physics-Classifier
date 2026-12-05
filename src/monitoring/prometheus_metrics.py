@@ -73,14 +73,16 @@ class TelemetryTracker:
         if features is not None:
             self.live_features.append([float(v) for v in features])
 
-        self.recent_predictions.appendleft({
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-            "request_id": request_id,
-            "model": model,
-            "score": round(float(score), 4),
-            "label": label,
-            "latency_ms": round(float(latency_ms), 3),
-        })
+        self.recent_predictions.appendleft(
+            {
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "request_id": request_id,
+                "model": model,
+                "score": round(float(score), 4),
+                "label": label,
+                "latency_ms": round(float(latency_ms), 3),
+            }
+        )
 
     def record_request(self, endpoint: str, method: str, status_code: int) -> None:
         REQUESTS_TOTAL.labels(
@@ -95,12 +97,14 @@ class TelemetryTracker:
     def record_drift(self, drift_report: dict[str, Any]) -> None:
         share = float(drift_report.get("drift_share", 0.0))
         DATA_DRIFT_SCORE.set(share)
-        self.drift_history.append({
-            "timestamp": drift_report.get("timestamp", datetime.now(timezone.utc).isoformat()),
-            "drift_share": share,
-            "dataset_drift": bool(drift_report.get("dataset_drift", False)),
-            "n_drifted_features": len(drift_report.get("drifted_features", [])),
-        })
+        self.drift_history.append(
+            {
+                "timestamp": drift_report.get("timestamp", datetime.now(timezone.utc).isoformat()),
+                "drift_share": share,
+                "dataset_drift": bool(drift_report.get("dataset_drift", False)),
+                "n_drifted_features": len(drift_report.get("drifted_features", [])),
+            }
+        )
 
     def latency_percentiles(self) -> dict[str, float]:
         if not self.latencies_ms:

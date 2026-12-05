@@ -31,15 +31,17 @@ async def list_models(request: Request) -> dict[str, Any]:
     for name, model in loader.models.items():
         summary = model.summary() if hasattr(model, "summary") else {}
         prod = loader.registry.get_production(name) if loader.registry else None
-        models_info.append({
-            "name": name,
-            "is_default": name == loader.default_model,
-            "is_calibrated": name in loader.calibrators,
-            "n_parameters": summary.get("n_parameters"),
-            "architecture": summary.get("architecture"),
-            "fit_time_s": summary.get("fit_time_s"),
-            "production_metrics": prod.get("metrics") if prod else None,
-        })
+        models_info.append(
+            {
+                "name": name,
+                "is_default": name == loader.default_model,
+                "is_calibrated": name in loader.calibrators,
+                "n_parameters": summary.get("n_parameters"),
+                "architecture": summary.get("architecture"),
+                "fit_time_s": summary.get("fit_time_s"),
+                "production_metrics": prod.get("metrics") if prod else None,
+            }
+        )
     return {
         "default_model": loader.default_model,
         "count": len(models_info),

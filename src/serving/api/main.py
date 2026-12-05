@@ -53,7 +53,10 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="Particle Physics Event Classifier API",
-    description="Production REST API for HEP signal classification, SHAP explainability, benchmarking, and drift monitoring",
+    description=(
+        "Production REST API for HEP signal classification, "
+        "SHAP explainability, benchmarking, and drift monitoring"
+    ),
     version="1.0.0",
     lifespan=lifespan,
 )
@@ -81,8 +84,16 @@ async def safe_validation_exception_handler(
 
     return JSONResponse(
         status_code=422,
-        content={"detail": _sanitize(jsonable_encoder(exc.errors(), custom_encoder={float: lambda v: str(v) if not math.isfinite(v) else v}))},
+        content={
+            "detail": _sanitize(
+                jsonable_encoder(
+                    exc.errors(),
+                    custom_encoder={float: lambda v: str(v) if not math.isfinite(v) else v},
+                )
+            )
+        },
     )
+
 
 app.add_middleware(
     CORSMiddleware,

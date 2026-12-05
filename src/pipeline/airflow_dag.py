@@ -85,8 +85,12 @@ def build_dag() -> Any:
     ) as dag_obj:
         download = PythonOperator(task_id="download_data", python_callable=_task_download_data)
         validate = PythonOperator(task_id="validate_data", python_callable=_task_validate_data)
-        features = PythonOperator(task_id="compute_features", python_callable=_task_compute_features)
-        compare = PythonOperator(task_id="compare_models", python_callable=_task_evaluate_and_compare)
+        features = PythonOperator(
+            task_id="compute_features", python_callable=_task_compute_features
+        )
+        compare = PythonOperator(
+            task_id="compare_models", python_callable=_task_evaluate_and_compare
+        )
 
         train_ops = [
             PythonOperator(

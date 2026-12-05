@@ -20,8 +20,12 @@ def _validate_finite_vector(values: list[float]) -> list[float]:
 class PredictRequest(BaseModel):
     model_config = ConfigDict(protected_namespaces=())
 
-    features: list[float] = Field(..., description="28 raw HIGGS features or 35 engineered features.")
-    model: str | None = Field(default=None, description="Model architecture name (defaults to Production).")
+    features: list[float] = Field(
+        ..., description="28 raw HIGGS features or 35 engineered features."
+    )
+    model: str | None = Field(
+        default=None, description="Model architecture name (defaults to Production)."
+    )
 
     @field_validator("features")
     @classmethod

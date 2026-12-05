@@ -11,8 +11,8 @@ import argparse
 import os
 import subprocess
 import tarfile
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Iterable
 
 from src.utils.logging_config import get_logger
 
@@ -58,8 +58,7 @@ class ColabRunner:
             out = proc.stdout or ""
             err = proc.stderr or ""
             raise RuntimeError(
-                f"Colab command failed ({proc.returncode}): {cmd}\n"
-                f"STDOUT: {out}\nSTDERR: {err}"
+                f"Colab command failed ({proc.returncode}): {cmd}\n" f"STDOUT: {out}\nSTDERR: {err}"
             )
         return proc
 
@@ -180,10 +179,7 @@ class ColabRunner:
             for item in self.workspace_dir.rglob("*"):
                 rel = item.relative_to(self.workspace_dir)
                 rel_posix = rel.as_posix()
-                if any(
-                    rel_posix == ex or rel_posix.startswith(ex + "/")
-                    for ex in exclude_dirs
-                ):
+                if any(rel_posix == ex or rel_posix.startswith(ex + "/") for ex in exclude_dirs):
                     continue
                 if item.name.startswith(".graphify") or item.suffix == ".pyc":
                     continue

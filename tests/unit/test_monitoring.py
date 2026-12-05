@@ -41,7 +41,9 @@ def test_model_drift_monitor():
 
 def test_alert_manager_and_telemetry():
     am = AlertManager(drift_threshold=0.1, latency_p95_threshold_ms=50.0)
-    alert = am.check_drift_alert({"dataset_drift": True, "drift_share": 0.4, "drifted_features": ["f0"]})
+    alert = am.check_drift_alert(
+        {"dataset_drift": True, "drift_share": 0.4, "drifted_features": ["f0"]}
+    )
     assert alert is not None
     assert am.check_latency_alert(75.0) is not None
     assert len(am.get_alerts()) == 2
