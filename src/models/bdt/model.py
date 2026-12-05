@@ -189,12 +189,39 @@ class BDTModel(BaseModel):
         val_scores = self._clf.predict_proba(X_v)[:, 1]
         best_val_auc = float(roc_auc_score(y_v, val_scores))
 
+        best_iter = getattr(
+            self._clf,
+            "best_iteration",
+            getattr(self._clf, "best_iteration_", self.config.n_estimators),
+        )
+        evals_history: dict[str, Any] = {
+            "best_val_auc": best_val_auc,
+            "best_epoch": int(best_iter) if best_iter is not None else 0,
+            "fit_time_s": fit_time,
+        }
+        try:
+            if hasattr(self._clf, "evals_result"):
+                evals = self._clf.evals_result()
+                val_dict = evals.get("validation_0", {})
+                if "auc" in val_dict:
+                    evals_history["val_auc"] = [float(v) for v in val_dict["auc"]]
+            elif hasattr(self._clf, "evals_result_"):
+                evals = self._clf.evals_result_
+                val_dict = evals.get("valid_0", {})
+                for _, vals in val_dict.items():
+                    evals_history["val_loss"] = [float(v) for v in vals]
+                    break
+        except Exception:
+            pass
+
         self._is_fitted = True
         self._fit_time_s = fit_time
         self._metadata.update({
             "best_val_auc": best_val_auc,
+            "best_epoch": evals_history["best_epoch"],
             "fit_time_s": fit_time,
             "model_type": self.config.model_type,
+            "history": evals_history,
         })
 
         log.info(

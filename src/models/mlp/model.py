@@ -220,6 +220,7 @@ class MLPModel(BaseModel):
             "best_val_auc": history.get("best_val_auc"),
             "best_epoch": history.get("best_epoch"),
             "n_parameters": self._net.n_parameters() if self._net else None,
+            "history": history,
         })
         # Return best_val_auc so optimizer objective can use it directly
         return history.get("best_val_auc", 0.0)

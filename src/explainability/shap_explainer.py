@@ -1,54 +1,76 @@
+"""
+SHAP explainer wrapper across all model architectures (BDT, MLP, GNN, Transformer, NF).
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
 import numpy as np
 import pandas as pd
 import shap
-from typing import Any
+
 
 class SHAPExplainer:
     """Wrapper for SHAP explainers across different model architectures."""
-    def __init__(self, model_wrapper: Any, X_background: pd.DataFrame | np.ndarray):
-        """
-        Args:
-            model_wrapper: The BaseModel instance (MLP, BDT, etc.).
-            X_background: Background dataset to integrate over.
-        """
+
+    def __init__(
+        self,
+        model_wrapper: Any,
+        X_background: pd.DataFrame | np.ndarray,
+        max_background: int = 50,
+    ) -> None:
         self.model_wrapper = model_wrapper
-        self.model_name = model_wrapper.model_name
+        self.model_name = getattr(model_wrapper, "model_name", "unknown")
         self.X_background = model_wrapper._to_numpy(X_background)
+        self.max_background = min(max_background, max(len(self.X_background), 1))
         self.explainer = self._build_explainer()
 
     def _build_explainer(self):
-        if self.model_name == "bdt":
-            # For XGBoost/LightGBM
-            if hasattr(self.model_wrapper, '_model'):
-                return shap.TreeExplainer(self.model_wrapper._model)
-        elif self.model_name in ["mlp", "transformer", "normalizing_flow"]:
-            if hasattr(self.model_wrapper, '_net') and self.model_wrapper._net is not None:
-                import torch
-                # Create a wrapper function that takes numpy array and returns numpy array of predictions
-                def predict_fn(X):
-                    device = self.model_wrapper._device or torch.device('cpu')
-                    X_tensor = torch.from_numpy(X).to(device)
-                    self.model_wrapper._net.eval()
-                    with torch.no_grad():
-                        if self.model_name == "normalizing_flow":
-                            scores = self.model_wrapper.predict_proba(X)
-                            return scores
-                        else:
-                            scores = self.model_wrapper._net(X_tensor).squeeze(-1)
-                            return scores.cpu().numpy()
-                return shap.KernelExplainer(predict_fn, shap.sample(self.X_background, 100))
-        
-        # Fallback to KernelExplainer using predict_proba
-        return shap.KernelExplainer(self.model_wrapper.predict_proba, shap.sample(self.X_background, 100))
+        # BDTModel uses model_name "bdt_xgboost" / "bdt_lightgbm" and stores estimator on _clf
+        if self.model_name.startswith("bdt"):
+            clf = getattr(self.model_wrapper, "_clf", None) or getattr(
+                self.model_wrapper, "_model", None
+            )
+            if clf is not None:
+                return shap.TreeExplainer(clf)
 
-    def explain(self, X: pd.DataFrame | np.ndarray) -> np.ndarray:
+        bg = (
+            shap.sample(self.X_background, self.max_background, random_state=42)
+            if len(self.X_background) > self.max_background
+            else self.X_background
+        )
+
+        # For MLP, optionally support GradientExplainer when torch net is populated
+        # KernelExplainer using model_wrapper.predict_proba handles 2D->3D reshaping
+        # (GNN/Transformer), device placement, and NF anomaly scaling uniformly.
+        return shap.KernelExplainer(self.model_wrapper.predict_proba, bg)
+
+    def explain(self, X: pd.DataFrame | np.ndarray, nsamples: int | str = "auto") -> np.ndarray:
         """
-        Get SHAP values for the given features.
+        Compute SHAP values with normalized output shape (n_samples, n_features).
         """
         X_np = self.model_wrapper._to_numpy(X)
-        shap_values = self.explainer.shap_values(X_np)
-        
-        # TreeExplainer might return a list for binary classification, Kernel returns array
+        if X_np.ndim == 1:
+            X_np = X_np.reshape(1, -1)
+
+        if isinstance(self.explainer, shap.TreeExplainer):
+            shap_values = self.explainer.shap_values(X_np)
+        else:
+            shap_values = self.explainer.shap_values(X_np, nsamples=nsamples, silent=True)
+
+        # Normalize SHAP output across versions:
+        # - list of arrays [class0, class1] -> take class1
+        # - 3D array (n_samples, n_features, 2) -> take [:, :, 1]
         if isinstance(shap_values, list):
-            return shap_values[1] # Return values for class 1
-        return shap_values
+            arr = np.asarray(shap_values[-1], dtype=np.float32)
+        else:
+            arr = np.asarray(shap_values, dtype=np.float32)
+            if arr.ndim == 3 and arr.shape[-1] == 2:
+                arr = arr[:, :, 1]
+            elif arr.ndim == 3 and arr.shape[-1] == 1:
+                arr = arr[:, :, 0]
+
+        if arr.ndim == 1:
+            arr = arr.reshape(1, -1)
+        return arr

@@ -1,38 +1,28 @@
 """
-End-to-end training pipeline: ingest → features → train → evaluate → log.
+End-to-end training pipeline: ingest -> features -> train -> evaluate -> calibrate -> log.
 
-This is the main entry point for training any model architecture.
-It orchestrates all the modules in the correct order and handles
-MLflow logging throughout.
-
-Usage:
-    # Train MLP with defaults
-    python -m src.pipeline.training_pipeline --model mlp
-
-    # Train with custom config
-    python -m src.pipeline.training_pipeline \\
-        --model mlp \\
-        --config configs/mlp_default.yaml \\
-        --n-samples 500000 \\
-        --force-etl
-
-    # From Python
-    from src.pipeline.training_pipeline import TrainingPipeline
-    pipeline = TrainingPipeline.from_config("configs/system.yaml")
-    result = pipeline.run("mlp")
+Main entry point for training one or all model architectures.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
+import os
 import time
 from pathlib import Path
 from typing import Any
 
+os.environ.setdefault("MLFLOW_ALLOW_FILE_STORE", "1")
+
+import joblib
 import numpy as np
 from omegaconf import OmegaConf
 from sklearn.metrics import roc_auc_score
 
+from src.evaluation.benchmark import ModelBenchmark
+from src.evaluation.calibration import ProbabilityCalibrator, evaluate_calibration
+from src.evaluation.evaluation_pipeline import EvaluationConfig, EvaluationPipeline
 from src.experiment_tracking.experiment_registry import ExperimentRegistry
 from src.experiment_tracking.mlflow_logger import MLflowLogger
 from src.features.feature_store import FeatureConfig, FeatureStore
@@ -41,36 +31,14 @@ from src.models.mlp.config import MLPConfig
 from src.models.mlp.model import MLPModel
 from src.utils.logging_config import configure_logging, get_logger
 
-# Phase 2 models — imported lazily in _build_model() to keep startup fast
-# from src.models.bdt.config import BDTConfig
-# from src.models.bdt.model import BDTModel
-# from src.models.gnn.config import GNNConfig
-# from src.models.gnn.model import GNNModel
-# from src.models.transformer.config import TransformerConfig
-# from src.models.transformer.model import TransformerModel
-
 log = get_logger(__name__)
+
+ALL_ARCHITECTURES = ["mlp", "xgboost", "lightgbm", "gnn", "transformer", "normalizing_flow"]
 
 
 class TrainingPipeline:
     """
     Orchestrates the full training workflow for a given model architecture.
-
-    Steps:
-        1. ETL: Read raw data → validate → quality cuts → normalize → split
-        2. Feature engineering: Compute physics features → cache to store
-        3. Load: Pull features from store
-        4. Train: Fit model with MLflow tracking
-        5. Evaluate: Compute test metrics
-        6. Register: Update experiment registry, optionally promote to Production
-
-    Args:
-        system_config_path: Path to configs/system.yaml.
-
-    Example:
-        pipeline = TrainingPipeline()
-        result = pipeline.run("mlp")
-        print(f"Test AUC: {result['test_auc']:.4f}")
     """
 
     def __init__(
@@ -84,11 +52,11 @@ class TrainingPipeline:
             self.cfg = OmegaConf.create({})
             log.warning("System config not found, using defaults", path=str(system_config_path))
 
-        # Set up MLflow
         mlflow_cfg = OmegaConf.select(self.cfg, "mlflow", default={})
         self.logger = MLflowLogger(
-            experiment_name=OmegaConf.select(mlflow_cfg, "experiment_name",
-                                              default="particle_physics_classifier"),
+            experiment_name=OmegaConf.select(
+                mlflow_cfg, "experiment_name", default="particle_physics_classifier"
+            ),
             tracking_uri=OmegaConf.select(mlflow_cfg, "tracking_uri", default=None),
         )
         self.registry = ExperimentRegistry()
@@ -97,47 +65,17 @@ class TrainingPipeline:
     def from_config(cls, config_path: str | Path = "configs/system.yaml") -> "TrainingPipeline":
         return cls(system_config_path=config_path)
 
-    def run(
+    def _prepare_data(
         self,
-        model_type: str = "mlp",
-        model_config_path: str | Path | None = None,
         n_samples: int | None = None,
         force_etl: bool = False,
         force_features: bool = False,
-        run_name: str | None = None,
-        promote_to_production: bool = True,
-    ) -> dict[str, Any]:
-        """
-        Run the full training pipeline.
-
-        Args:
-            model_type:           Architecture to train ("mlp", "bdt", "gnn", etc.).
-            model_config_path:    Path to model-specific YAML config. Auto-resolved if None.
-            n_samples:            Override n_samples from system config.
-            force_etl:            Re-run ETL even if versioned output exists.
-            force_features:       Re-build feature store even if cached.
-            run_name:             MLflow run name. Auto-generated if None.
-            promote_to_production: Whether to auto-promote if AUC qualifies.
-
-        Returns:
-            Dict with keys: run_id, test_auc, val_auc, best_epoch, fit_time_s.
-        """
-        log.info(
-            "Training pipeline started",
-            model=model_type,
-            n_samples=n_samples,
-        )
-        t0 = time.time()
-
-        # ── Step 1: ETL ───────────────────────────────────────────────────────
-        log.info("Step 1/5: Running ETL")
+    ) -> tuple[Any, FeatureStore, Any, Any, Any, Any, Any, Any, list[str]]:
         etl_config = ETLConfig.from_omegaconf(self.cfg)
         if n_samples is not None:
             etl_config.n_samples = n_samples
         splits = ETLPipeline(etl_config).run(force=force_etl)
 
-        # ── Step 2: Feature Engineering ────────────────────────────────────────
-        log.info("Step 2/5: Building feature store")
         feature_config = FeatureConfig(
             include_low_level=True,
             include_dataset_hl=True,
@@ -151,21 +89,104 @@ class TrainingPipeline:
         X_test, y_test = store.load("test")
         feature_names = store.feature_names()
 
-        log.info(
-            "Features loaded",
-            n_train=len(X_train),
-            n_val=len(X_val),
-            n_test=len(X_test),
-            n_features=len(feature_names),
+        models_dir = Path(OmegaConf.select(self.cfg, "paths.models_dir", default="models"))
+        models_dir.mkdir(parents=True, exist_ok=True)
+        if splits.scaler is not None:
+            joblib.dump(splits.scaler, models_dir / "scaler.joblib")
+
+        # Save feature metadata + column medians for inference alignment
+        medians = {col: float(X_train[col].median()) for col in feature_names}
+        feat_meta = {
+            "raw_feature_names": list(splits.feature_names),
+            "full_feature_names": feature_names,
+            "n_raw_features": len(splits.feature_names),
+            "n_full_features": len(feature_names),
+            "feature_medians": medians,
+            "etl_version": splits.version,
+            "feature_store_version": store._version,
+        }
+        with open(models_dir / "feature_metadata.json", "w") as f:
+            json.dump(feat_meta, f, indent=2)
+
+        return splits, store, X_train, y_train, X_val, y_val, X_test, y_test, feature_names
+
+    def run(
+        self,
+        model_type: str = "mlp",
+        model_config_path: str | Path | None = None,
+        n_samples: int | None = None,
+        force_etl: bool = False,
+        force_features: bool = False,
+        run_name: str | None = None,
+        promote_to_production: bool = True,
+        save_checkpoint: bool = True,
+        run_evaluation: bool = True,
+    ) -> dict[str, Any]:
+        """Run the full training pipeline for one architecture (or 'all')."""
+        if model_type == "all":
+            return self.run_all(
+                n_samples=n_samples,
+                force_etl=force_etl,
+                force_features=force_features,
+                promote_to_production=promote_to_production,
+            )
+
+        log.info("Training pipeline started", model=model_type, n_samples=n_samples)
+        t0 = time.time()
+
+        log.info("Step 1/5: Running ETL & FeatureStore")
+        splits, store, X_train, y_train, X_val, y_val, X_test, y_test, feature_names = (
+            self._prepare_data(
+                n_samples=n_samples,
+                force_etl=force_etl,
+                force_features=force_features,
+            )
         )
 
-        # ── Step 3: Build model ────────────────────────────────────────────────
-        log.info(f"Step 3/5: Building {model_type} model")
-        model, model_config = self._build_model(model_type, model_config_path)
-        model_config.input_dim = len(feature_names)
+        result, _ = self._train_single_prepared(
+            model_type=model_type,
+            model_config_path=model_config_path,
+            splits=splits,
+            store=store,
+            X_train=X_train,
+            y_train=y_train,
+            X_val=X_val,
+            y_val=y_val,
+            X_test=X_test,
+            y_test=y_test,
+            feature_names=feature_names,
+            run_name=run_name,
+            promote_to_production=promote_to_production,
+            save_checkpoint=save_checkpoint,
+            run_evaluation=run_evaluation,
+        )
+        result["total_time_s"] = time.time() - t0
+        return result
 
-        # ── Step 4: Train with MLflow tracking ────────────────────────────────
-        log.info("Step 4/5: Training model")
+    def _train_single_prepared(
+        self,
+        model_type: str,
+        model_config_path: str | Path | None,
+        splits: Any,
+        store: FeatureStore,
+        X_train: Any,
+        y_train: Any,
+        X_val: Any,
+        y_val: Any,
+        X_test: Any,
+        y_test: Any,
+        feature_names: list[str],
+        run_name: str | None = None,
+        promote_to_production: bool = True,
+        save_checkpoint: bool = True,
+        run_evaluation: bool = True,
+    ) -> tuple[dict[str, Any], Any]:
+        """Train, evaluate, calibrate, save, and register a single model."""
+        log.info(f"Building {model_type} model")
+        model, model_config = self._build_model(
+            model_type, model_config_path, input_dim=len(feature_names)
+        )
+
         run_name = run_name or f"{model_type}_{int(time.time())}"
         tags = {
             "model_type": model_type,
@@ -174,10 +195,12 @@ class TrainingPipeline:
             "n_features": str(len(feature_names)),
         }
 
-        with self.logger.start_run(run_name=run_name, tags=tags) as run:
-            run_id = run.info.run_id if run else "local"
+        models_dir = Path(OmegaConf.select(self.cfg, "paths.models_dir", default="models"))
+        checkpoint_dir = models_dir / model_type
 
-            # Log params
+        with self.logger.start_run(run_name=run_name, tags=tags) as run:
+            run_id = run.info.run_id if run else f"local_{model_type}_{int(time.time())}"
+
             self.logger.log_params(model_config.to_dict())
             self.logger.log_params({
                 "etl_version": splits.version,
@@ -188,32 +211,52 @@ class TrainingPipeline:
                 "feature_store_version": store._version,
             })
 
-            # Train
-            history = model.fit(X_train, y_train, X_val, y_val)
+            fit_metric = model.fit(X_train, y_train, X_val, y_val)
+            history = model.history or {
+                "best_val_auc": float(fit_metric),
+                "best_epoch": model._metadata.get("best_epoch", 0),
+                "fit_time_s": float(model._fit_time_s or 0.0),
+            }
 
-            # ── Step 5: Evaluate ──────────────────────────────────────────────
-            log.info("Step 5/5: Evaluating on test set")
             val_scores = model.predict_proba(X_val)
             test_scores = model.predict_proba(X_test)
 
             val_auc = float(roc_auc_score(y_val, val_scores))
             test_auc = float(roc_auc_score(y_test, test_scores))
 
-            log.info(
-                "Evaluation complete",
-                val_auc=f"{val_auc:.4f}",
-                test_auc=f"{test_auc:.4f}",
-            )
+            # Post-hoc probability calibration on val set
+            calibrator = ProbabilityCalibrator(method="isotonic").fit(val_scores, np.asarray(y_val))
+            cal_test_scores = calibrator.transform(test_scores)
+            cal_metrics = evaluate_calibration(np.asarray(y_test), test_scores, cal_test_scores)
 
-            # Log full run artifacts
-            self.logger.log_history(history)
+            # Save checkpoint + calibrator
+            if save_checkpoint:
+                checkpoint_dir.mkdir(parents=True, exist_ok=True)
+                model.save(checkpoint_dir)
+                calibrator.save(checkpoint_dir / "calibrator.joblib")
+
+            # Evaluation suite
+            eval_result = None
+            if run_evaluation:
+                eval_pipeline = EvaluationPipeline(
+                    EvaluationConfig(output_dir="eval_output", log_to_mlflow=True)
+                )
+                eval_result = eval_pipeline.evaluate(
+                    model, X_test, y_test, run_name=model_type, mlflow_logger=self.logger
+                )
+
+            if any(isinstance(v, list) for v in history.values()):
+                self.logger.log_history(history)
+                self.logger.log_training_curves(history)
+
             self.logger.log_summary({
                 "val_auc": val_auc,
                 "test_auc": test_auc,
-                "best_epoch": float(history.get("best_epoch", 0)),
-                "fit_time_s": float(history.get("fit_time_s", 0)),
+                "best_epoch": float(history.get("best_epoch", 0) or 0),
+                "fit_time_s": float(history.get("fit_time_s", model._fit_time_s or 0.0)),
+                "calibrated_ece": cal_metrics["calibrated_ece"],
+                "calibrated_brier": cal_metrics["calibrated_brier"],
             })
-            self.logger.log_training_curves(history)
             self.logger.log_roc_curve(
                 y_true=np.array(y_test),
                 y_scores=test_scores,
@@ -221,94 +264,167 @@ class TrainingPipeline:
             )
             self.logger.log_model(model)
 
-        # ── Register ──────────────────────────────────────────────────────────
         self.registry.register_run(
             model_name=model_type,
             run_id=run_id,
-            metrics={"val_auc": val_auc, "test_auc": test_auc},
+            metrics={
+                "val_auc": val_auc,
+                "test_auc": test_auc,
+                "calibrated_ece": cal_metrics["calibrated_ece"],
+                "punzi_fom": eval_result.best_punzi_fom if eval_result else 0.0,
+            },
+            model_uri=str(checkpoint_dir) if save_checkpoint else None,
             promote=promote_to_production,
+            tags={"checkpoint_dir": str(checkpoint_dir)},
         )
 
-        total_time = time.time() - t0
         result = {
             "run_id": run_id,
             "model_type": model_type,
             "val_auc": val_auc,
             "test_auc": test_auc,
             "best_epoch": history.get("best_epoch"),
-            "fit_time_s": history.get("fit_time_s"),
-            "total_time_s": total_time,
+            "fit_time_s": history.get("fit_time_s", model._fit_time_s),
+            "calibrated_ece": cal_metrics["calibrated_ece"],
+            "checkpoint_dir": str(checkpoint_dir) if save_checkpoint else None,
             "n_features": len(feature_names),
         }
-
         log.info(
-            "Pipeline complete",
+            "Model pipeline complete",
+            model=model_type,
             val_auc=f"{val_auc:.4f}",
             test_auc=f"{test_auc:.4f}",
-            total_time=f"{total_time:.1f}s",
         )
-        return result
+        return result, model
+
+    def run_all(
+        self,
+        architectures: list[str] | None = None,
+        n_samples: int | None = None,
+        force_etl: bool = False,
+        force_features: bool = False,
+        promote_to_production: bool = True,
+    ) -> dict[str, Any]:
+        """Train and benchmark all model architectures on identical data splits."""
+        t0 = time.time()
+        archs = architectures or ALL_ARCHITECTURES
+        splits, store, X_train, y_train, X_val, y_val, X_test, y_test, feature_names = (
+            self._prepare_data(
+                n_samples=n_samples,
+                force_etl=force_etl,
+                force_features=force_features,
+            )
+        )
+
+        results: dict[str, Any] = {}
+        trained_models: dict[str, Any] = {}
+
+        for arch in archs:
+            res, model = self._train_single_prepared(
+                model_type=arch,
+                model_config_path=None,
+                splits=splits,
+                store=store,
+                X_train=X_train,
+                y_train=y_train,
+                X_val=X_val,
+                y_val=y_val,
+                X_test=X_test,
+                y_test=y_test,
+                feature_names=feature_names,
+                promote_to_production=promote_to_production,
+            )
+            results[arch] = res
+            trained_models[arch] = model
+
+        benchmark = ModelBenchmark(output_dir="eval_output").compare(
+            trained_models, X_test, y_test, n_bootstrap=200
+        )
+
+        return {
+            "models": results,
+            "leaderboard": benchmark["leaderboard"],
+            "total_time_s": time.time() - t0,
+        }
 
     def _build_model(
         self,
         model_type: str,
         config_path: str | Path | None = None,
+        input_dim: int = 28,
     ) -> tuple[Any, Any]:
         """Instantiate the model and its config for the given architecture."""
         if model_type == "mlp":
-            if config_path is None:
-                config_path = Path("configs/mlp_default.yaml")
-            if Path(config_path).exists():
-                config = MLPConfig.from_yaml(config_path)
-            else:
-                config = MLPConfig()
-            model = MLPModel(config)
-            return model, config
+            cfg_file = Path(config_path) if config_path else Path("configs/mlp_default.yaml")
+            config = MLPConfig.from_yaml(cfg_file) if cfg_file.exists() else MLPConfig()
+            config.input_dim = input_dim
+            return MLPModel(config), config
 
         elif model_type in ("bdt", "xgboost", "lightgbm"):
             from src.models.bdt.config import BDTConfig
             from src.models.bdt.model import BDTModel
 
-            if config_path is not None and Path(config_path).exists():
-                config = BDTConfig.from_yaml(config_path)
+            default_cfg = (
+                Path("configs/xgboost_default.yaml")
+                if model_type != "lightgbm"
+                else Path("configs/bdt_default.yaml")
+            )
+            cfg_file = Path(config_path) if config_path else default_cfg
+            if cfg_file.exists():
+                config = BDTConfig.from_yaml(cfg_file)
+                if model_type == "lightgbm":
+                    config.model_type = "lightgbm"
             else:
-                # Infer model_type sub-variant from CLI flag
                 bdt_backend = "lightgbm" if model_type == "lightgbm" else "xgboost"
                 config = BDTConfig(model_type=bdt_backend)
-            model = BDTModel(config)
-            return model, config
+            return BDTModel(config), config
 
         elif model_type == "gnn":
             from src.models.gnn.config import GNNConfig
             from src.models.gnn.model import GNNModel
 
-            if config_path is not None and Path(config_path).exists():
-                config = GNNConfig.from_yaml(config_path)
-            else:
-                config = GNNConfig()
-            model = GNNModel(config)
-            return model, config
+            cfg_file = Path(config_path) if config_path else Path("configs/gnn_default.yaml")
+            config = GNNConfig.from_yaml(cfg_file) if cfg_file.exists() else GNNConfig()
+            # Ensure n_particles * n_node_features accommodates input_dim (e.g. 35 -> 5x7 or 4x7)
+            if input_dim % config.n_node_features == 0:
+                config.n_particles = input_dim // config.n_node_features
+            return GNNModel(config), config
 
         elif model_type == "transformer":
             from src.models.transformer.config import TransformerConfig
             from src.models.transformer.model import TransformerModel
 
-            if config_path is not None and Path(config_path).exists():
-                config = TransformerConfig.from_yaml(config_path)
-            else:
-                config = TransformerConfig()
-            model = TransformerModel(config)
-            return model, config
+            cfg_file = (
+                Path(config_path) if config_path else Path("configs/transformer_default.yaml")
+            )
+            config = (
+                TransformerConfig.from_yaml(cfg_file) if cfg_file.exists() else TransformerConfig()
+            )
+            if input_dim % config.n_features == 0:
+                config.n_particles = input_dim // config.n_features
+            return TransformerModel(config), config
 
         elif model_type == "normalizing_flow":
-            raise NotImplementedError(
-                "Normalizing Flow is planned for Phase 3. "
-                "Available: mlp, bdt, xgboost, lightgbm, gnn, transformer"
+            from src.models.normalizing_flow.config import NormalizingFlowConfig
+            from src.models.normalizing_flow.model import NormalizingFlowModel
+
+            cfg_file = (
+                Path(config_path)
+                if config_path
+                else Path("configs/normalizing_flow_default.yaml")
             )
+            config = (
+                NormalizingFlowConfig.from_yaml(cfg_file)
+                if cfg_file.exists()
+                else NormalizingFlowConfig()
+            )
+            config.input_dim = input_dim
+            return NormalizingFlowModel(config), config
+
         else:
             raise ValueError(
                 f"Unknown model type: {model_type!r}. "
-                f"Available: mlp, bdt, xgboost, lightgbm, gnn, transformer"
+                f"Available: mlp, bdt, xgboost, lightgbm, gnn, transformer, normalizing_flow, all"
             )
 
 
@@ -316,62 +432,30 @@ def main() -> None:
     """CLI entry point for the training pipeline."""
     configure_logging(level="INFO", format="pretty")
 
-    parser = argparse.ArgumentParser(
-        description="Train a particle physics event classifier",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="""
-Examples:
-  python -m src.pipeline.training_pipeline --model mlp
-  python -m src.pipeline.training_pipeline --model mlp --n-samples 100000
-  python -m src.pipeline.training_pipeline --model mlp --force-etl --run-name my_run
-        """,
-    )
+    parser = argparse.ArgumentParser(description="Train a particle physics event classifier")
     parser.add_argument(
         "--model",
         type=str,
         default="mlp",
-        choices=["mlp", "bdt", "xgboost", "lightgbm", "gnn", "transformer"],
+        choices=[
+            "mlp",
+            "bdt",
+            "xgboost",
+            "lightgbm",
+            "gnn",
+            "transformer",
+            "normalizing_flow",
+            "all",
+        ],
         help="Model architecture to train (default: mlp)",
     )
-    parser.add_argument(
-        "--config",
-        type=str,
-        default="configs/system.yaml",
-        help="Path to system config YAML (default: configs/system.yaml)",
-    )
-    parser.add_argument(
-        "--model-config",
-        type=str,
-        default=None,
-        help="Path to model-specific config YAML",
-    )
-    parser.add_argument(
-        "--n-samples",
-        type=int,
-        default=None,
-        help="Number of training events (default: from system config)",
-    )
-    parser.add_argument(
-        "--force-etl",
-        action="store_true",
-        help="Re-run ETL even if versioned output exists",
-    )
-    parser.add_argument(
-        "--force-features",
-        action="store_true",
-        help="Re-build feature store even if cached",
-    )
-    parser.add_argument(
-        "--run-name",
-        type=str,
-        default=None,
-        help="MLflow run name (auto-generated if not set)",
-    )
-    parser.add_argument(
-        "--no-promote",
-        action="store_true",
-        help="Do not auto-promote to Production even if AUC qualifies",
-    )
+    parser.add_argument("--config", type=str, default="configs/system.yaml")
+    parser.add_argument("--model-config", type=str, default=None)
+    parser.add_argument("--n-samples", type=int, default=None)
+    parser.add_argument("--force-etl", action="store_true")
+    parser.add_argument("--force-features", action="store_true")
+    parser.add_argument("--run-name", type=str, default=None)
+    parser.add_argument("--no-promote", action="store_true")
     args = parser.parse_args()
 
     pipeline = TrainingPipeline.from_config(args.config)
@@ -388,13 +472,8 @@ Examples:
     print("\n" + "─" * 60)
     print("Training Pipeline Results")
     print("─" * 60)
-    for key, value in result.items():
-        if isinstance(value, float):
-            print(f"  {key:<22}: {value:.4f}")
-        else:
-            print(f"  {key:<22}: {value}")
+    print(json.dumps(result, indent=2, default=str))
     print("─" * 60)
-    print(f"\n✓ Open MLflow UI: mlflow ui --host 0.0.0.0 --port 5000")
 
 
 if __name__ == "__main__":

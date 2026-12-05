@@ -153,6 +153,11 @@ class BaseModel(ABC):
             **self._metadata,
         }
 
+    @property
+    def history(self) -> dict[str, Any]:
+        """Return per-epoch training history stored during fit()."""
+        return self._metadata.get("history", {})
+
     # ── Metadata helpers ────────────────────────────────────────────────────────
 
     def _save_metadata(self, directory: Path) -> None:

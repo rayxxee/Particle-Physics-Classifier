@@ -1,0 +1,21 @@
+# EdgeConv GNN Default Hyperparameters
+k_neighbors: 3
+n_particles: 5
+n_node_features: 7
+n_edge_conv_layers: 3
+hidden_dim: 64
+mlp_head_dims: [128, 64]
+dropout: 0.3
+epochs: 50
+batch_size: 1024
+learning_rate: 1.0e-3
+weight_decay: 1.0e-4
+gradient_clip_val: 1.0
+mixed_precision: true
+early_stopping: true
+early_stopping_patience: 10
+early_stopping_min_delta: 1.0e-4
+num_workers: 0
+seed: 42
+log_every_n_epochs: 1
+checkpoint_dir: "models/gnn"

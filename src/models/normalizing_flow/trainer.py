@@ -45,8 +45,9 @@ class NFTrainer:
         
         best_val_loss = float('inf')
         best_epoch = 0
-        min_log_prob = float('inf')
-        max_log_prob = float('-inf')
+        best_state = None
+        train_losses: list[float] = []
+        val_losses: list[float] = []
         
         start_time = time.time()
         
@@ -66,7 +67,7 @@ class NFTrainer:
                 
                 train_loss += loss.item() * x.size(0)
                 
-            train_loss /= len(train_loader.dataset)
+            train_loss /= max(len(train_loader.dataset), 1)
             
             if scheduler:
                 scheduler.step()
@@ -80,25 +81,51 @@ class NFTrainer:
                     loss = -log_prob.mean()
                     val_loss += loss.item() * x.size(0)
                     
-                    min_log_prob = min(min_log_prob, log_prob.min().item())
-                    max_log_prob = max(max_log_prob, log_prob.max().item())
-                    
-            val_loss /= len(val_loader.dataset)
+            val_loss /= max(len(val_loader.dataset), 1)
+            train_losses.append(float(train_loss))
+            val_losses.append(float(val_loss))
             
             if val_loss < best_val_loss:
-                best_val_loss = val_loss
+                best_val_loss = float(val_loss)
                 best_epoch = epoch
+                best_state = {k: v.detach().cpu().clone() for k, v in net.state_dict().items()}
                 
             if epoch % 10 == 0 or epoch == self.config.epochs - 1:
                 log.info(f"Epoch {epoch}: Train Loss {train_loss:.4f}, Val Loss {val_loss:.4f}")
+
+        if best_state is not None:
+            net.load_state_dict({k: v.to(device) for k, v in best_state.items()})
+
+        # Calibrate anomaly min/max bounds on full validation set using 1st/99th percentiles
+        net.eval()
+        val_full_tensor = torch.tensor(X_val_full, dtype=torch.float32)
+        val_full_loader = DataLoader(TensorDataset(val_full_tensor), batch_size=self.config.batch_size * 2, shuffle=False)
+        all_val_lp = []
+        with torch.no_grad():
+            for batch in val_full_loader:
+                lp = net.log_prob(batch[0].to(device))
+                all_val_lp.append(lp.cpu().numpy())
+        all_val_lp_np = np.concatenate(all_val_lp)
+        min_log_prob = float(np.percentile(all_val_lp_np, 1))
+        max_log_prob = float(np.percentile(all_val_lp_np, 99))
+
+        from sklearn.metrics import roc_auc_score
+        val_auc = 0.5
+        if len(np.unique(y_val_full)) > 1:
+            norm_scores = np.clip((max_log_prob - all_val_lp_np) / (max_log_prob - min_log_prob + 1e-6), 0.0, 1.0)
+            val_auc = float(roc_auc_score(y_val_full, norm_scores))
                 
         fit_time_s = time.time() - start_time
-        log.info(f"Training completed in {fit_time_s:.2f}s. Best Val Loss: {best_val_loss:.4f} at epoch {best_epoch}")
+        log.info(f"Training completed in {fit_time_s:.2f}s. Best Val Loss: {best_val_loss:.4f} at epoch {best_epoch}, Val AUC: {val_auc:.4f}")
         
         return {
             "fit_time_s": fit_time_s,
             "best_val_loss": best_val_loss,
+            "best_val_auc": val_auc,
             "best_epoch": best_epoch,
             "min_log_prob": min_log_prob,
             "max_log_prob": max_log_prob,
+            "train_loss": train_losses,
+            "val_loss": val_losses,
+            "n_epochs_run": len(train_losses),
         }

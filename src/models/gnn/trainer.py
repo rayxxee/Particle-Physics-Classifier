@@ -142,7 +142,7 @@ class GNNTrainer:
 
         # ── AMP ───────────────────────────────────────────────────────────────
         use_amp = cfg.mixed_precision and is_amp_supported(device)
-        scaler = torch.cuda.amp.GradScaler() if use_amp else None
+        scaler = torch.amp.GradScaler("cuda") if use_amp else None
 
         # ── Early stopping state ──────────────────────────────────────────────
         best_val_auc = 0.0
@@ -257,9 +257,9 @@ class GNNTrainer:
             optimizer.zero_grad()
 
             if scaler is not None:
-                with torch.cuda.amp.autocast():
+                with torch.amp.autocast("cuda"):
                     preds = net(batch.x, batch.edge_index, batch.batch)
-                    loss = criterion(preds, y)
+                loss = criterion(preds.float().clamp(1e-6, 1.0 - 1e-6), y.float())
                 scaler.scale(loss).backward()
                 if grad_clip > 0:
                     scaler.unscale_(optimizer)
@@ -330,33 +330,33 @@ class GNNTrainer:
         k: int,
     ) -> list:
         """
-        Build a list of PyG Data objects (one per event).
-
-        Edges are built per event using kNN in the node feature space.
-        For HIGGS, uses (eta, phi) = features at index 1, 2.
+        Build a list of PyG Data objects (one per event) using vectorized kNN
+        in (eta, phi) space without requiring torch-cluster.
         """
         import torch
         from torch_geometric.data import Data
-        from torch_geometric.nn import knn_graph
 
+        X_t = torch.tensor(X_3d, dtype=torch.float32)  # (N, P, F)
+        n_events, n_particles, _ = X_t.shape
+        pos = X_t[:, :, 1:3] if X_t.shape[2] >= 3 else X_t  # (N, P, d)
+
+        k_eff = min(k, max(n_particles - 1, 1))
+        if n_particles > 1:
+            dists = torch.cdist(pos, pos)  # (N, P, P)
+            eye = torch.eye(n_particles, dtype=torch.bool).unsqueeze(0)
+            dists = dists.masked_fill(eye, float("inf"))
+            knn_idx = dists.topk(k_eff, dim=-1, largest=False).indices  # (N, P, k_eff)
+            dst_base = torch.arange(n_particles).unsqueeze(1).expand(n_particles, k_eff).reshape(-1)
+            knn_flat = knn_idx.reshape(n_events, -1)
+        else:
+            dst_base = torch.zeros(0, dtype=torch.long)
+            knn_flat = torch.zeros((n_events, 0), dtype=torch.long)
+
+        y_t = torch.tensor(y, dtype=torch.float32)
         dataset = []
-        n_events = len(X_3d)
-
         for i in range(n_events):
-            x_np = X_3d[i]  # (n_particles, n_node_features)
-            x_t = torch.tensor(x_np, dtype=torch.float32)
-
-            # kNN graph on (eta, phi) or all features
-            if x_t.shape[1] >= 3:
-                pos = x_t[:, 1:3]
-            else:
-                pos = x_t
-
-            # Build single-graph knn (no batch dimension)
-            edge_index = knn_graph(pos, k=min(k, x_t.shape[0] - 1), loop=False)
-
-            label = torch.tensor([y[i]], dtype=torch.float32)
-            dataset.append(Data(x=x_t, edge_index=edge_index, y=label))
+            edge_index = torch.stack([knn_flat[i], dst_base], dim=0)
+            dataset.append(Data(x=X_t[i], edge_index=edge_index, y=y_t[i : i + 1]))
 
         return dataset
 

@@ -1,0 +1,25 @@
+# Particle Transformer (ParT) Default Hyperparameters
+n_particles: 5
+n_features: 7
+d_model: 64
+n_heads: 4
+n_encoder_layers: 4
+dim_feedforward: 256
+dropout: 0.1
+head_dims: [128, 64]
+head_dropout: 0.2
+epochs: 60
+batch_size: 2048
+learning_rate: 5.0e-4
+weight_decay: 1.0e-4
+gradient_clip_val: 1.0
+warmup_epochs: 5
+mixed_precision: true
+early_stopping: true
+early_stopping_patience: 12
+early_stopping_min_delta: 1.0e-4
+num_workers: 0
+pin_memory: true
+seed: 42
+log_every_n_epochs: 1
+checkpoint_dir: "models/transformer"

@@ -48,6 +48,15 @@ train-gnn:
 train-all:
 	$(PYTHON) -m src.pipeline.training_pipeline --model all
 
+colab-train-all:
+	$(PYTHON) -m src.pipeline.colab_runner run-train --gpu L4
+
+colab-usage:
+	$(PYTHON) -m src.pipeline.colab_runner usage
+
+colab-stop:
+	$(PYTHON) -m src.pipeline.colab_runner stop --session ppc-gpu
+
 hpo:
 	$(PYTHON) -m src.models.mlp.optimizer \
 		--n-trials 50 \

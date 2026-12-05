@@ -387,6 +387,12 @@ class ETLPipeline:
         with open(out_dir / "metadata.json", "w") as f:
             json.dump(meta, f, indent=2)
 
+        # Persist fitted scaler so serving & inference can apply identical normalization
+        if splits.scaler is not None:
+            import joblib
+
+            joblib.dump(splits.scaler, out_dir / "scaler.joblib")
+
         # Write a "latest" pointer
         with open(self.processed_dir / "latest.txt", "w") as f:
             f.write(version)
@@ -414,6 +420,13 @@ class ETLPipeline:
 
         feature_names = meta["feature_names"]
 
+        scaler = None
+        scaler_path = out_dir / "scaler.joblib"
+        if scaler_path.exists():
+            import joblib
+
+            scaler = joblib.load(scaler_path)
+
         return DataSplits(
             X_train=train[feature_names],
             X_val=val[feature_names],
@@ -422,7 +435,7 @@ class ETLPipeline:
             y_val=val[LABEL_COLUMN],
             y_test=test[LABEL_COLUMN],
             feature_names=feature_names,
-            scaler=None,  # Scaler not persisted in Phase 1 (fitted fresh from raw)
+            scaler=scaler,
             version=version,
             metadata=meta,
         )

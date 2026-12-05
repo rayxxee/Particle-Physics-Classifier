@@ -81,8 +81,8 @@ def get_amp_scaler(device: Any) -> Any:
     If None is returned, use normal loss.backward() + optimizer.step().
     """
     if is_amp_supported(device):
-        from torch.cuda.amp import GradScaler
-        return GradScaler()
+        import torch
+        return torch.amp.GradScaler("cuda")
     return None
 
 
@@ -97,7 +97,7 @@ def get_amp_context(device: Any) -> Generator:
     """
     import torch
     if is_amp_supported(device):
-        with torch.cuda.amp.autocast():
+        with torch.amp.autocast("cuda"):
             yield
     else:
         yield

@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import List
 
 @dataclass
@@ -26,3 +27,13 @@ class NormalizingFlowConfig:
             "scheduler_name": self.scheduler_name,
             "seed": self.seed,
         }
+
+    @classmethod
+    def from_yaml(cls, path: str | Path) -> "NormalizingFlowConfig":
+        """Load NormalizingFlowConfig from a YAML file."""
+        import yaml
+
+        with open(path) as f:
+            raw = yaml.safe_load(f) or {}
+        known = set(cls.__dataclass_fields__)
+        return cls(**{k: v for k, v in raw.items() if k in known})

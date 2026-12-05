@@ -104,7 +104,8 @@ class RealNVP(nn.Module):
 
     def log_prob(self, x):
         z, log_det = self.forward(x)
-        prior_log_prob = self.prior.log_prob(z.cpu()).to(x.device)
+        # GPU-native isotropic Gaussian log-prob (avoids CPU roundtrip)
+        prior_log_prob = -0.5 * (z.pow(2) + math.log(2.0 * math.pi)).sum(dim=1)
         return prior_log_prob + log_det
 
     def n_parameters(self) -> int:
@@ -152,15 +153,17 @@ class NormalizingFlowModel(BaseModel):
         self._fit_time_s = history.get("fit_time_s")
         self._metadata.update({
             "best_val_loss": history.get("best_val_loss"),
+            "best_val_auc": history.get("best_val_auc"),
             "best_epoch": history.get("best_epoch"),
             "n_parameters": self._net.n_parameters() if self._net else None,
             "min_log_prob": float(history.get("min_log_prob", 0.0)),
             "max_log_prob": float(history.get("max_log_prob", 0.0)),
+            "history": history,
         })
         self._min_log_prob = self._metadata["min_log_prob"]
         self._max_log_prob = self._metadata["max_log_prob"]
         
-        return history.get("best_val_loss", 0.0)
+        return float(history.get("best_val_loss", 0.0))
 
     def predict_proba(self, X: pd.DataFrame | np.ndarray) -> np.ndarray:
         if not self._is_fitted or self._net is None:

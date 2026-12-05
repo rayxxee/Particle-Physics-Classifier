@@ -62,18 +62,56 @@ class EdgeConvNet:
 
     @staticmethod
     def build(config: GNNConfig):
-        """Build the EdgeConv network. All PyG imports are inside this function."""
+        """Build the EdgeConv network. Uses PyG when available, else pure-PyTorch fallback."""
         import torch
         import torch.nn as nn
 
         try:
             from torch_geometric.nn import EdgeConv, global_mean_pool
-        except ImportError as e:
-            raise ImportError(
-                "torch_geometric is required for the GNN model.\n"
-                "Install with: pip install torch_geometric\n"
-                "Or in Colab: !pip install torch_geometric"
-            ) from e
+            has_pyg = True
+        except ImportError:
+            has_pyg = False
+
+            class EdgeConv(nn.Module):  # type: ignore[no-redef]
+                """Pure-PyTorch EdgeConv matching PyG state_dict keys (`nn.*`)."""
+
+                def __init__(self, edge_nn: nn.Module, aggr: str = "max") -> None:
+                    super().__init__()
+                    self.nn = edge_nn
+                    self.aggr = aggr
+
+                def forward(self, x: torch.Tensor, edge_index: torch.Tensor) -> torch.Tensor:
+                    src, dst = edge_index[0], edge_index[1]
+                    edge_feat = torch.cat([x[dst], x[src] - x[dst]], dim=-1)
+                    msg = self.nn(edge_feat)
+                    out_dim = msg.size(-1)
+                    if self.aggr == "max":
+                        out = torch.full(
+                            (x.size(0), out_dim),
+                            float("-inf"),
+                            device=x.device,
+                            dtype=msg.dtype,
+                        )
+                        idx = dst.unsqueeze(-1).expand(-1, out_dim)
+                        out.scatter_reduce_(0, idx, msg, reduce="amax", include_self=True)
+                        # Nodes with zero incoming edges fallback to 0
+                        out = torch.where(torch.isinf(out), torch.zeros_like(out), out)
+                        return out
+                    out = torch.zeros(x.size(0), out_dim, device=x.device, dtype=msg.dtype)
+                    out.index_add_(0, dst, msg)
+                    return out
+
+            def global_mean_pool(x: torch.Tensor, batch: torch.Tensor) -> torch.Tensor:
+                n_graphs = int(batch.max().item()) + 1 if batch.numel() > 0 else 0
+                out = torch.zeros(n_graphs, x.size(-1), device=x.device, dtype=x.dtype)
+                counts = torch.zeros(n_graphs, 1, device=x.device, dtype=x.dtype)
+                out.index_add_(0, batch, x)
+                counts.index_add_(
+                    0,
+                    batch,
+                    torch.ones(x.size(0), 1, device=x.device, dtype=x.dtype),
+                )
+                return out / counts.clamp(min=1.0)
 
         class _EdgeConvGNN(nn.Module):
             """
@@ -155,32 +193,42 @@ class EdgeConvNet:
         Build a k-nearest neighbor graph in feature space.
 
         Uses (eta, phi) = (feature[1], feature[2]) for physics-motivated
-        graph construction, but falls back to all features if n_features < 3.
-
-        Args:
-            x:     Node features, shape (n_total_nodes, n_features).
-            k:     Number of nearest neighbors.
-            batch: Batch vector.
-
-        Returns:
-            edge_index: (2, n_edges)
+        graph construction, falling back to pure-PyTorch cdist when PyG/torch_cluster
+        is unavailable.
         """
-        try:
-            from torch_geometric.nn import knn_graph
-        except ImportError:
-            from torch_geometric.nn import knn_graph  # type: ignore
-
         import torch
 
-        # Use (eta, phi) = features at index 1, 2 for spatial proximity
-        # This mimics HEP-motivated ΔR = sqrt(Δη² + Δφ²) connectivity
         if x.shape[1] >= 3:
-            pos = x[:, 1:3]  # (eta, phi) slice
+            pos = x[:, 1:3]
         else:
-            pos = x  # fallback to all features
+            pos = x
 
-        # knn_graph returns edges within each event's subgraph (batch-aware)
-        return knn_graph(pos, k=k, batch=batch, loop=False)
+        try:
+            from torch_geometric.nn import knn_graph
+
+            return knn_graph(pos, k=k, batch=batch, loop=False)
+        except Exception:
+            # Pure-PyTorch batch-aware kNN fallback
+            src_list = []
+            dst_list = []
+            n_graphs = int(batch.max().item()) + 1 if batch.numel() > 0 else 0
+            for g in range(n_graphs):
+                idx = torch.where(batch == g)[0]
+                n_nodes = idx.numel()
+                if n_nodes <= 1:
+                    continue
+                pos_g = pos[idx]
+                dist = torch.cdist(pos_g, pos_g)
+                dist.fill_diagonal_(float("inf"))
+                k_eff = min(k, n_nodes - 1)
+                knn_idx = dist.topk(k_eff, dim=-1, largest=False).indices
+                dst = idx.unsqueeze(1).expand(-1, k_eff).reshape(-1)
+                src = idx[knn_idx].reshape(-1)
+                src_list.append(src)
+                dst_list.append(dst)
+            if not src_list:
+                return torch.zeros((2, 0), dtype=torch.long, device=x.device)
+            return torch.stack([torch.cat(src_list), torch.cat(dst_list)], dim=0)
 
 
 # ─── GNNModel (BaseModel interface) ──────────────────────────────────────────
@@ -259,6 +307,7 @@ class GNNModel(BaseModel):
             "best_val_auc": history.get("best_val_auc"),
             "best_epoch": history.get("best_epoch"),
             "n_parameters": self._net.n_parameters() if self._net else None,
+            "history": history,
         })
 
         return history.get("best_val_auc", 0.0)
@@ -307,28 +356,39 @@ class GNNModel(BaseModel):
 
     def _build_pyg_batch(self, X_3d: np.ndarray) -> Any:
         """
-        Convert a numpy 3D array to a PyTorch Geometric Batch object.
+        Convert a numpy 3D array to a PyTorch Geometric Batch object (or pure-PyTorch fallback).
 
         Each event becomes one graph in the batch.
         """
         import torch
-        from torch_geometric.data import Batch, Data
 
-        graphs = []
-        for event in X_3d:
-            # event shape: (n_particles, n_node_features)
-            x_t = torch.tensor(event, dtype=torch.float32)
-            graphs.append(Data(x=x_t))
+        try:
+            from torch_geometric.data import Batch, Data
 
-        # Collate into batch
-        batch = Batch.from_data_list(graphs)
+            graphs = [Data(x=torch.tensor(event, dtype=torch.float32)) for event in X_3d]
+            batch = Batch.from_data_list(graphs)
+            batch.edge_index = EdgeConvNet.build_knn_graph(
+                batch.x, k=self.config.k_neighbors, batch=batch.batch
+            )
+            return batch
+        except ImportError:
+            from types import SimpleNamespace
 
-        # Build kNN graph on the batched node features
-        edge_index = EdgeConvNet.build_knn_graph(
-            batch.x, k=self.config.k_neighbors, batch=batch.batch
-        )
-        batch.edge_index = edge_index
-        return batch
+            n_events, n_particles, n_feat = X_3d.shape
+            x_all = torch.tensor(X_3d.reshape(-1, n_feat), dtype=torch.float32)
+            batch_vec = torch.arange(n_events, dtype=torch.long).repeat_interleave(n_particles)
+            edge_index = EdgeConvNet.build_knn_graph(
+                x_all, k=self.config.k_neighbors, batch=batch_vec
+            )
+
+            class _SimpleBatch(SimpleNamespace):
+                def to(self, device: Any) -> "_SimpleBatch":
+                    self.x = self.x.to(device)
+                    self.edge_index = self.edge_index.to(device)
+                    self.batch = self.batch.to(device)
+                    return self
+
+            return _SimpleBatch(x=x_all, edge_index=edge_index, batch=batch_vec)
 
     def save(self, path: str | Path) -> None:
         """Save GNN weights + config to directory."""

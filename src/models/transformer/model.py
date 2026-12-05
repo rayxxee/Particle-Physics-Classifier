@@ -162,6 +162,51 @@ class ParticleTransformerNet:
                 # ─ Classification head ─
                 return self.head(cls_out)  # (B, 1)
 
+            def get_attention_weights(self, x: torch.Tensor) -> torch.Tensor:
+                """
+                Extract per-layer, per-head self-attention weights.
+
+                Args:
+                    x: Input tensor, shape (batch_size, n_particles, n_features).
+
+                Returns:
+                    Attention weights tensor, shape
+                    (batch_size, n_encoder_layers, n_heads, n_particles+1, n_particles+1).
+                """
+                batch_size = x.shape[0]
+                h = self.input_proj(x)
+                cls_tokens = self.cls_token.expand(batch_size, -1, -1)
+                h = torch.cat([cls_tokens, h], dim=1)
+                h = h + self.pos_embed
+
+                layer_weights: list[torch.Tensor] = []
+                for layer in self.encoder.layers:
+                    if layer.norm_first:
+                        h_norm = layer.norm1(h)
+                        attn_out, attn_w = layer.self_attn(
+                            h_norm,
+                            h_norm,
+                            h_norm,
+                            need_weights=True,
+                            average_attn_weights=False,
+                        )
+                        h = h + layer.dropout1(attn_out)
+                        h = h + layer._ff_block(layer.norm2(h))
+                    else:
+                        attn_out, attn_w = layer.self_attn(
+                            h,
+                            h,
+                            h,
+                            need_weights=True,
+                            average_attn_weights=False,
+                        )
+                        h = layer.norm1(h + layer.dropout1(attn_out))
+                        h = layer.norm2(h + layer._ff_block(h))
+                    layer_weights.append(attn_w)
+
+                # Stack: (n_layers, batch, n_heads, seq, seq) -> (batch, n_layers, n_heads, seq, seq)
+                return torch.stack(layer_weights, dim=1)
+
             def n_parameters(self) -> int:
                 return sum(p.numel() for p in self.parameters() if p.requires_grad)
 
@@ -251,6 +296,7 @@ class TransformerModel(BaseModel):
             "best_val_auc": history.get("best_val_auc"),
             "best_epoch": history.get("best_epoch"),
             "n_parameters": self._net.n_parameters() if self._net else None,
+            "history": history,
         })
 
         return history.get("best_val_auc", 0.0)

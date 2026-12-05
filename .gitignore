@@ -80,3 +80,10 @@ logs/
 .graphify_*.txt
 graphify-out/
 
+# Frontend & temporary tarballs
+frontend/node_modules/
+frontend/dist/
+*.tar.gz
+optuna.db
+
+

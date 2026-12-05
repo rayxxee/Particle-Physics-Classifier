@@ -330,10 +330,10 @@ class MLPTrainer:
             optimizer.zero_grad()
 
             if scaler is not None:
-                # AMP forward pass
-                with torch.cuda.amp.autocast():
+                # AMP forward pass; keep BCELoss in float32 outside autocast
+                with torch.amp.autocast("cuda"):
                     preds = net(X_batch)
-                    loss = criterion(preds, y_batch)
+                loss = criterion(preds.float().clamp(1e-6, 1.0 - 1e-6), y_batch.float())
                 scaler.scale(loss).backward()
                 if grad_clip > 0:
                     scaler.unscale_(optimizer)

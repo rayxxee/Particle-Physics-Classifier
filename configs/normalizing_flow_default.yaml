@@ -1,0 +1,10 @@
+# RealNVP Normalizing Flow Default Hyperparameters
+input_dim: 35
+num_coupling_layers: 4
+hidden_dims: [128, 128]
+epochs: 40
+batch_size: 1024
+learning_rate: 1.0e-3
+weight_decay: 1.0e-5
+scheduler_name: "cosine"
+seed: 42

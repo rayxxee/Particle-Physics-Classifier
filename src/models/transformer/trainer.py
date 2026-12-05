@@ -147,7 +147,7 @@ class TransformerTrainer:
 
         # ── AMP ───────────────────────────────────────────────────────────────
         use_amp = cfg.mixed_precision and is_amp_supported(device)
-        scaler = torch.cuda.amp.GradScaler() if use_amp else None
+        scaler = torch.amp.GradScaler("cuda") if use_amp else None
         if use_amp:
             log.info("AMP enabled (float16 mixed precision)")
 
@@ -263,9 +263,9 @@ class TransformerTrainer:
             optimizer.zero_grad()
 
             if scaler is not None:
-                with torch.cuda.amp.autocast():
+                with torch.amp.autocast("cuda"):
                     preds = net(X_batch)
-                    loss = criterion(preds, y_batch)
+                loss = criterion(preds.float().clamp(1e-6, 1.0 - 1e-6), y_batch.float())
                 scaler.scale(loss).backward()
                 if grad_clip > 0:
                     scaler.unscale_(optimizer)
