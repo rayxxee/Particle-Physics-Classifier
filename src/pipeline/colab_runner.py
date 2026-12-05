@@ -35,7 +35,13 @@ class ColabRunner:
         self.wsl_distro = wsl_distro
         self.workspace_dir = Path(workspace_dir).resolve()
 
-    def _run(self, cmd: str, check: bool = True, timeout: int = 3600) -> subprocess.CompletedProcess[str]:
+    def _run(
+        self,
+        cmd: str,
+        check: bool = True,
+        timeout: int = 3600,
+        stream: bool = False,
+    ) -> subprocess.CompletedProcess[str]:
         if os.name == "nt":
             full_cmd = ["wsl", "-d", self.wsl_distro, "--", "bash", "-lc", cmd]
         else:
@@ -44,14 +50,16 @@ class ColabRunner:
         log.info("Running Colab CLI command", cmd=cmd)
         proc = subprocess.run(
             full_cmd,
-            capture_output=True,
+            capture_output=not stream,
             text=True,
             timeout=timeout,
         )
         if check and proc.returncode != 0:
+            out = proc.stdout or ""
+            err = proc.stderr or ""
             raise RuntimeError(
                 f"Colab command failed ({proc.returncode}): {cmd}\n"
-                f"STDOUT: {proc.stdout}\nSTDERR: {proc.stderr}"
+                f"STDOUT: {out}\nSTDERR: {err}"
             )
         return proc
 
@@ -95,16 +103,37 @@ class ColabRunner:
         log.info("Colab session stopped", session=session, rc=res.returncode)
 
     def exec_code(self, session: str, python_code: str, timeout: int = 3600) -> str:
-        """Execute inline Python code on the Colab VM."""
-        escaped = python_code.replace("'", "'\"'\"'")
-        cmd = f"{self.colab_bin} exec -s {session} '{escaped}'"
-        return self._run(cmd, check=True, timeout=timeout).stdout
+        """Execute inline Python code on the Colab VM via stdin."""
+        cmd = f"{self.colab_bin} exec -s {session} --timeout 0"
+        if os.name == "nt":
+            full_cmd = ["wsl", "-d", self.wsl_distro, "--", "bash", "-lc", cmd]
+        else:
+            full_cmd = ["bash", "-lc", cmd]
+        proc = subprocess.run(
+            full_cmd,
+            input=python_code,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+        if proc.returncode != 0:
+            raise RuntimeError(
+                f"Colab exec failed ({proc.returncode}): {proc.stderr or proc.stdout}"
+            )
+        return proc.stdout
 
-    def exec_script(self, session: str, script_path: str | Path, timeout: int = 3600) -> str:
+    def exec_script(
+        self,
+        session: str,
+        script_path: str | Path,
+        timeout: int = 3600,
+        stream: bool = True,
+    ) -> str:
         """Execute a local Python script file on the Colab VM via `colab exec -f`."""
         wsl_script = self.to_wsl_path(script_path)
-        cmd = f"{self.colab_bin} exec -s {session} -f '{wsl_script}'"
-        return self._run(cmd, check=True, timeout=timeout).stdout
+        cmd = f"{self.colab_bin} exec -s {session} --timeout 0 -f '{wsl_script}'"
+        res = self._run(cmd, check=True, timeout=timeout, stream=stream)
+        return res.stdout or ""
 
     def upload(self, session: str, local_path: str | Path, remote_path: str) -> None:
         wsl_local = self.to_wsl_path(local_path)
@@ -166,7 +195,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Colab Pro GPU Runner")
     parser.add_argument("action", choices=["sessions", "usage", "stop", "run-train"])
     parser.add_argument("--session", type=str, default="ppc-gpu")
-    parser.add_argument("--gpu", type=str, default="L4")
+    parser.add_argument("--gpu", type=str, default="A100")
     parser.add_argument("--script", type=str, default="scripts/colab_train_suite.py")
     args = parser.parse_args()
 
@@ -180,14 +209,9 @@ def main() -> None:
     elif args.action == "run-train":
         tar_path = Path("ppc_repo.tar.gz")
         try:
-            runner.provision(args.session, gpu_priority=(args.gpu, "T4", "A100"))
+            runner.provision(args.session, gpu_priority=(args.gpu, "T4", "L4"))
             runner.create_workspace_tarball(tar_path)
             runner.upload(args.session, tar_path, "/content/ppc_repo.tar.gz")
-            runner.exec_code(
-                args.session,
-                "import os, subprocess; os.makedirs('/content/particle_physics_classifier', exist_ok=True); "
-                "subprocess.check_call(['tar', '-xzf', '/content/ppc_repo.tar.gz', '-C', '/content/particle_physics_classifier'])",
-            )
             runner.exec_script(args.session, args.script)
             runner.download(args.session, "/content/ppc_artifacts.tar.gz", "ppc_artifacts.tar.gz")
             runner.export_log(args.session, "notebooks/colab_pro_training_run.ipynb")

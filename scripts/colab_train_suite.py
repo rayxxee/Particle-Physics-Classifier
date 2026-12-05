@@ -30,6 +30,11 @@ os.environ.setdefault("MLFLOW_ALLOW_FILE_STORE", "1")
 os.environ.setdefault("OMP_NUM_THREADS", "4")
 
 REPO_DIR = Path("/content/particle_physics_classifier")
+TAR_PATH = Path("/content/ppc_repo.tar.gz")
+if TAR_PATH.exists():
+    REPO_DIR.mkdir(parents=True, exist_ok=True)
+    with tarfile.open(TAR_PATH, "r:gz") as tf:
+        tf.extractall(REPO_DIR)
 if REPO_DIR.exists():
     os.chdir(REPO_DIR)
 if str(REPO_DIR) not in sys.path:
@@ -103,6 +108,8 @@ def download_higgs() -> Path:
     print("Decompressing HIGGS.csv.gz ...", flush=True)
     with gzip.open(gz_path, "rb") as f_in, open(csv_path, "wb") as f_out:
         shutil.copyfileobj(f_in, f_out, length=8 * 1024 * 1024)
+    if gz_path.exists():
+        gz_path.unlink()
     print(f"Ready: {csv_path} ({csv_path.stat().st_size / 1e9:.2f} GB)", flush=True)
     return csv_path
 
