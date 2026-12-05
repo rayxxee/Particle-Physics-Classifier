@@ -24,6 +24,11 @@ class NFTrainer:
         
         input_dim = X_train_bg.shape[1]
         net = model_wrapper._build(input_dim).to(device)
+        # Fit internal input standardization on background training set
+        bg_mean = np.mean(X_train_bg, axis=0).astype(np.float32)
+        bg_std = np.clip(np.std(X_train_bg, axis=0), 1e-3, None).astype(np.float32)
+        net.x_mean.copy_(torch.from_numpy(bg_mean).to(device))
+        net.x_std.copy_(torch.from_numpy(bg_std).to(device))
         model_wrapper._net = net
         
         optimizer = optim.AdamW(
@@ -98,7 +103,9 @@ class NFTrainer:
 
         # Calibrate anomaly min/max bounds on full validation set using 1st/99th percentiles
         net.eval()
-        val_full_tensor = torch.tensor(X_val_full, dtype=torch.float32)
+        X_val_np = np.asarray(X_val_full, dtype=np.float32)
+        y_val_np = np.asarray(y_val_full, dtype=np.float32)
+        val_full_tensor = torch.tensor(X_val_np, dtype=torch.float32)
         val_full_loader = DataLoader(TensorDataset(val_full_tensor), batch_size=self.config.batch_size * 2, shuffle=False)
         all_val_lp = []
         with torch.no_grad():
@@ -111,9 +118,9 @@ class NFTrainer:
 
         from sklearn.metrics import roc_auc_score
         val_auc = 0.5
-        if len(np.unique(y_val_full)) > 1:
+        if len(np.unique(y_val_np)) > 1:
             norm_scores = np.clip((max_log_prob - all_val_lp_np) / (max_log_prob - min_log_prob + 1e-6), 0.0, 1.0)
-            val_auc = float(roc_auc_score(y_val_full, norm_scores))
+            val_auc = float(roc_auc_score(y_val_np, norm_scores))
                 
         fit_time_s = time.time() - start_time
         log.info(f"Training completed in {fit_time_s:.2f}s. Best Val Loss: {best_val_loss:.4f} at epoch {best_epoch}, Val AUC: {val_auc:.4f}")

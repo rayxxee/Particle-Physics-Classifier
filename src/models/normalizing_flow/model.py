@@ -72,6 +72,8 @@ class RealNVP(nn.Module):
         super().__init__()
         self.config = config
         self.dim = config.input_dim
+        self.register_buffer("x_mean", torch.zeros(self.dim))
+        self.register_buffer("x_std", torch.ones(self.dim))
         
         self.prior = MultivariateNormal(torch.zeros(self.dim), torch.eye(self.dim))
         self.coupling_layers = nn.ModuleList()
@@ -87,11 +89,11 @@ class RealNVP(nn.Module):
             )
 
     def forward(self, x):
-        z = x
-        log_det_total = torch.zeros(x.shape[0], device=x.device)
+        z = (x - self.x_mean) / self.x_std.clamp(min=1e-6)
+        log_det_total = -torch.log(self.x_std.clamp(min=1e-6)).sum().expand(x.shape[0])
         for layer in self.coupling_layers:
             z, log_det = layer(z)
-            log_det_total += log_det
+            log_det_total = log_det_total + log_det
         return z, log_det_total
 
     def inverse(self, z):
@@ -143,11 +145,12 @@ class NormalizingFlowModel(BaseModel):
         y_train_np = self._to_numpy_1d(y_train)
         y_val_np = self._to_numpy_1d(y_val)
         
+        X_val_np = self._to_numpy(X_val)
         X_train_bg = self._to_numpy(X_train)[y_train_np == 0]
-        X_val_bg = self._to_numpy(X_val)[y_val_np == 0]
+        X_val_bg = X_val_np[y_val_np == 0]
 
         trainer = NFTrainer(config=self.config)
-        history = trainer.train(self, X_train_bg, X_val_bg, X_val, y_val, **kwargs)
+        history = trainer.train(self, X_train_bg, X_val_bg, X_val_np, y_val_np, **kwargs)
         
         self._is_fitted = True
         self._fit_time_s = history.get("fit_time_s")

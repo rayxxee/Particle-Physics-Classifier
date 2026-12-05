@@ -71,11 +71,16 @@ class GNNTrainer:
         import torch
         import torch.nn as nn
         from sklearn.metrics import roc_auc_score
-        from torch_geometric.loader import DataLoader
 
         from src.models.base_model import BaseModel
         from src.models.gnn.model import EdgeConvNet
         from src.utils.device_utils import get_device, is_amp_supported
+
+        try:
+            from torch_geometric.loader import DataLoader
+            has_pyg = True
+        except ImportError:
+            has_pyg = False
 
         cfg = self.config
         self._set_seed(cfg.seed)
@@ -95,23 +100,37 @@ class GNNTrainer:
         X_tr_3d = gnn_model._reshape_input(X_tr_np)
         X_v_3d = gnn_model._reshape_input(X_v_np)
 
-        # ── Build PyG datasets ────────────────────────────────────────────────
-        train_dataset = self._build_pyg_dataset(X_tr_3d, y_tr_np, cfg.k_neighbors)
-        val_dataset = self._build_pyg_dataset(X_v_3d, y_v_np, cfg.k_neighbors)
+        if has_pyg:
+            train_dataset = self._build_pyg_dataset(X_tr_3d, y_tr_np, cfg.k_neighbors)
+            val_dataset = self._build_pyg_dataset(X_v_3d, y_v_np, cfg.k_neighbors)
+            train_loader = DataLoader(
+                train_dataset,
+                batch_size=cfg.batch_size,
+                shuffle=True,
+                num_workers=cfg.num_workers,
+                pin_memory=(device.type == "cuda"),
+            )
+            val_loader = DataLoader(
+                val_dataset,
+                batch_size=cfg.batch_size * 2,
+                shuffle=False,
+                num_workers=cfg.num_workers,
+            )
+        else:
+            def _make_pure_batches(X_3d: np.ndarray, y_arr: np.ndarray, bs: int, shuffle: bool) -> list[Any]:
+                idx = np.arange(len(X_3d))
+                if shuffle:
+                    np.random.shuffle(idx)
+                batches = []
+                for start in range(0, len(idx), bs):
+                    sel = idx[start : start + bs]
+                    b = gnn_model._build_pyg_batch(X_3d[sel])
+                    b.y = torch.tensor(y_arr[sel], dtype=torch.float32)
+                    batches.append(b)
+                return batches
 
-        train_loader = DataLoader(
-            train_dataset,
-            batch_size=cfg.batch_size,
-            shuffle=True,
-            num_workers=cfg.num_workers,
-            pin_memory=(device.type == "cuda"),
-        )
-        val_loader = DataLoader(
-            val_dataset,
-            batch_size=cfg.batch_size * 2,
-            shuffle=False,
-            num_workers=cfg.num_workers,
-        )
+            train_loader = _make_pure_batches(X_tr_3d, y_tr_np, cfg.batch_size, shuffle=True)
+            val_loader = _make_pure_batches(X_v_3d, y_v_np, cfg.batch_size * 2, shuffle=False)
 
         # ── Build model ───────────────────────────────────────────────────────
         net = EdgeConvNet.build(cfg)
