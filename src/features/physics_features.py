@@ -24,8 +24,8 @@ from __future__ import annotations
 
 import numpy as np
 
-
 # ─── 4-vector helpers ─────────────────────────────────────────────────────────
+
 
 def four_vector_components(
     pt: np.ndarray,
@@ -64,8 +64,14 @@ def four_vector_components(
 
 
 def invariant_mass(
-    pt1: np.ndarray, eta1: np.ndarray, phi1: np.ndarray, m1: np.ndarray,
-    pt2: np.ndarray, eta2: np.ndarray, phi2: np.ndarray, m2: np.ndarray,
+    pt1: np.ndarray,
+    eta1: np.ndarray,
+    phi1: np.ndarray,
+    m1: np.ndarray,
+    pt2: np.ndarray,
+    eta2: np.ndarray,
+    phi2: np.ndarray,
+    m2: np.ndarray,
 ) -> np.ndarray:
     """
     Compute the Lorentz-invariant mass of a two-particle system.
@@ -302,9 +308,7 @@ def pseudorapidity_from_theta(theta: np.ndarray) -> np.ndarray:
     return (-np.log(np.tan(theta / 2))).astype(np.float32)
 
 
-def missing_et_significance(
-    met: np.ndarray, ht: np.ndarray
-) -> np.ndarray:
+def missing_et_significance(met: np.ndarray, ht: np.ndarray) -> np.ndarray:
     """
     Compute MET significance: MET / √H_T.
 

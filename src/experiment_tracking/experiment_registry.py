@@ -36,7 +36,7 @@ from src.utils.logging_config import get_logger
 
 log = get_logger(__name__)
 
-PROMOTION_AUC_DELTA = 0.005   # New model must beat prod by this much to auto-promote
+PROMOTION_AUC_DELTA = 0.005  # New model must beat prod by this much to auto-promote
 PRODUCTION_ALIAS = "Production"
 CHALLENGER_ALIAS = "Challenger"
 
@@ -167,15 +167,18 @@ class ExperimentRegistry:
         for model_name, data in self._registry.items():
             best = self.get_best(model_name)
             if best:
-                board.append({
-                    "model_name": model_name,
-                    "best_val_auc": best["val_auc"],
-                    "run_id": best["run_id"],
-                    "registered_at": best["registered_at"],
-                    "is_production": (
-                        self._registry[model_name].get("production", {}) or {}
-                    ).get("run_id") == best["run_id"],
-                })
+                board.append(
+                    {
+                        "model_name": model_name,
+                        "best_val_auc": best["val_auc"],
+                        "run_id": best["run_id"],
+                        "registered_at": best["registered_at"],
+                        "is_production": (
+                            self._registry[model_name].get("production", {}) or {}
+                        ).get("run_id")
+                        == best["run_id"],
+                    }
+                )
         return sorted(board, key=lambda x: x["best_val_auc"], reverse=True)
 
     # ── Promotion ─────────────────────────────────────────────────────────────

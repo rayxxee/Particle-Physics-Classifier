@@ -126,14 +126,13 @@ class GNNConfig:
 
     def config_hash(self) -> str:
         """SHA-256 hash for cache keying."""
-        return hashlib.sha256(
-            json.dumps(self.to_dict(), sort_keys=True).encode()
-        ).hexdigest()[:12]
+        return hashlib.sha256(json.dumps(self.to_dict(), sort_keys=True).encode()).hexdigest()[:12]
 
     @classmethod
-    def from_yaml(cls, path: str | Path) -> "GNNConfig":
+    def from_yaml(cls, path: str | Path) -> GNNConfig:
         """Load GNNConfig from a YAML file."""
         import yaml
+
         with open(path) as f:
             raw = yaml.safe_load(f)
         # Filter to known fields only

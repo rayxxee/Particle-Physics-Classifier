@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
@@ -118,14 +118,13 @@ class BDTConfig:
 
     def config_hash(self) -> str:
         """SHA-256 hash of config for cache keying."""
-        return hashlib.sha256(
-            json.dumps(self.to_dict(), sort_keys=True).encode()
-        ).hexdigest()[:12]
+        return hashlib.sha256(json.dumps(self.to_dict(), sort_keys=True).encode()).hexdigest()[:12]
 
     @classmethod
-    def from_yaml(cls, path: str | Path) -> "BDTConfig":
+    def from_yaml(cls, path: str | Path) -> BDTConfig:
         """Load BDTConfig from a YAML file."""
         import yaml
+
         with open(path) as f:
             raw = yaml.safe_load(f)
         return cls(**{k: v for k, v in raw.items() if k in cls.__dataclass_fields__})

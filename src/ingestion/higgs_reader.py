@@ -35,20 +35,41 @@ log = get_logger(__name__)
 
 HIGGS_COLUMNS = [
     "label",
-    "lepton_pt", "lepton_eta", "lepton_phi",
-    "missing_energy_magnitude", "missing_energy_phi",
-    "jet1_pt", "jet1_eta", "jet1_phi", "jet1_b_tag",
-    "jet2_pt", "jet2_eta", "jet2_phi", "jet2_b_tag",
-    "jet3_pt", "jet3_eta", "jet3_phi", "jet3_b_tag",
-    "jet4_pt", "jet4_eta", "jet4_phi", "jet4_b_tag",
-    "m_jj", "m_jjj", "m_lv", "m_jlv", "m_bb", "m_wbb", "m_wwbb",
+    "lepton_pt",
+    "lepton_eta",
+    "lepton_phi",
+    "missing_energy_magnitude",
+    "missing_energy_phi",
+    "jet1_pt",
+    "jet1_eta",
+    "jet1_phi",
+    "jet1_b_tag",
+    "jet2_pt",
+    "jet2_eta",
+    "jet2_phi",
+    "jet2_b_tag",
+    "jet3_pt",
+    "jet3_eta",
+    "jet3_phi",
+    "jet3_b_tag",
+    "jet4_pt",
+    "jet4_eta",
+    "jet4_phi",
+    "jet4_b_tag",
+    "m_jj",
+    "m_jjj",
+    "m_lv",
+    "m_jlv",
+    "m_bb",
+    "m_wbb",
+    "m_wwbb",
 ]
 
-FEATURE_COLUMNS = HIGGS_COLUMNS[1:]   # 28 features (excludes label)
+FEATURE_COLUMNS = HIGGS_COLUMNS[1:]  # 28 features (excludes label)
 LABEL_COLUMN = "label"
 
-LOW_LEVEL_FEATURES = HIGGS_COLUMNS[1:22]   # indices 0-20 in feature array
-HIGH_LEVEL_FEATURES = HIGGS_COLUMNS[22:]   # indices 21-27 in feature array
+LOW_LEVEL_FEATURES = HIGGS_COLUMNS[1:22]  # indices 0-20 in feature array
+HIGH_LEVEL_FEATURES = HIGGS_COLUMNS[22:]  # indices 21-27 in feature array
 
 
 class HiggsReader:
@@ -207,7 +228,7 @@ class HiggsReader:
         Strategy: read in chunks, reservoir-sample per class to maintain
         class balance. Falls back to full read + sample for small n_samples.
         """
-        rng = np.random.default_rng(random_seed)
+        np.random.default_rng(random_seed)
 
         # For n_samples < 1M, read a slice and sample — fast and accurate
         n_to_read = min(n_samples * 4, 4_000_000)  # read 4x for stratification
@@ -224,10 +245,16 @@ class HiggsReader:
         n_signal = min(n_samples // 2, len(signal))
         n_background = min(n_samples - n_signal, len(background))
 
-        df = pd.concat([
-            signal.sample(n=n_signal, random_state=random_seed),
-            background.sample(n=n_background, random_state=random_seed),
-        ]).sample(frac=1, random_state=random_seed).reset_index(drop=True)
+        df = (
+            pd.concat(
+                [
+                    signal.sample(n=n_signal, random_state=random_seed),
+                    background.sample(n=n_background, random_state=random_seed),
+                ]
+            )
+            .sample(frac=1, random_state=random_seed)
+            .reset_index(drop=True)
+        )
 
         return df
 
@@ -257,10 +284,12 @@ class HiggsReader:
     def summary(self) -> None:
         """Print a quick summary of the dataset."""
         df = self.read(n_samples=10_000, use_cache=False)
-        print(f"\nHIGGS Dataset Summary (10k sample):")
+        print("\nHIGGS Dataset Summary (10k sample):")
         print(f"  File:           {self.filepath}")
         print(f"  Features:       {len(FEATURE_COLUMNS)}")
-        print(f"  Label balance:  signal={df[LABEL_COLUMN].mean():.1%}, "
-              f"background={1-df[LABEL_COLUMN].mean():.1%}")
-        print(f"\nFeature statistics:")
+        print(
+            f"  Label balance:  signal={df[LABEL_COLUMN].mean():.1%}, "
+            f"background={1-df[LABEL_COLUMN].mean():.1%}"
+        )
+        print("\nFeature statistics:")
         print(df[FEATURE_COLUMNS].describe().round(3).to_string())

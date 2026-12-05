@@ -26,7 +26,6 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Literal
 
-import numpy as np
 import pandas as pd
 from omegaconf import OmegaConf
 from sklearn.model_selection import train_test_split
@@ -41,6 +40,7 @@ log = get_logger(__name__)
 
 # ─── ETL Config ──────────────────────────────────────────────────────────────
 
+
 @dataclass
 class ETLConfig:
     """Configuration for the ETL pipeline."""
@@ -51,7 +51,7 @@ class ETLConfig:
 
     # Quality cuts
     apply_quality_cuts: bool = True
-    lepton_pt_min: float = 0.0        # Applied if > 0 and column exists
+    lepton_pt_min: float = 0.0  # Applied if > 0 and column exists
     met_min: float = 0.0
 
     # Normalization
@@ -78,7 +78,7 @@ class ETLConfig:
         return hashlib.sha256(content.encode()).hexdigest()[:10]
 
     @classmethod
-    def from_omegaconf(cls, cfg: OmegaConf) -> "ETLConfig":
+    def from_omegaconf(cls, cfg: OmegaConf) -> ETLConfig:
         """Build ETLConfig from OmegaConf system config."""
         data_cfg = OmegaConf.select(cfg, "data", default={})
         split_cfg = OmegaConf.select(cfg, "data.split", default={})
@@ -86,9 +86,9 @@ class ETLConfig:
         paths_cfg = OmegaConf.select(cfg, "paths", default={})
 
         return cls(
-            raw_filepath=str(Path(
-                OmegaConf.select(paths_cfg, "raw_dir", default="data/raw")
-            ) / "HIGGS.csv"),
+            raw_filepath=str(
+                Path(OmegaConf.select(paths_cfg, "raw_dir", default="data/raw")) / "HIGGS.csv"
+            ),
             n_samples=OmegaConf.select(data_cfg, "higgs.n_samples_dev", default=500_000),
             apply_quality_cuts=OmegaConf.select(cuts_cfg, "apply", default=True),
             lepton_pt_min=OmegaConf.select(cuts_cfg, "lepton_pt_min", default=0.0),
@@ -98,15 +98,19 @@ class ETLConfig:
             val_frac=OmegaConf.select(split_cfg, "val", default=0.15),
             test_frac=OmegaConf.select(split_cfg, "test", default=0.15),
             random_seed=OmegaConf.select(split_cfg, "random_seed", default=42),
-            processed_dir=str(OmegaConf.select(paths_cfg, "processed_dir", default="data/processed")),
+            processed_dir=str(
+                OmegaConf.select(paths_cfg, "processed_dir", default="data/processed")
+            ),
         )
 
 
 # ─── Dataset splits container ─────────────────────────────────────────────────
 
+
 @dataclass
 class DataSplits:
     """Container for train/val/test splits with metadata."""
+
     X_train: pd.DataFrame
     X_val: pd.DataFrame
     X_test: pd.DataFrame
@@ -144,6 +148,7 @@ class DataSplits:
 
 # ─── ETL Pipeline ─────────────────────────────────────────────────────────────
 
+
 class ETLPipeline:
     """
     Full ETL pipeline for particle physics data preparation.
@@ -174,7 +179,7 @@ class ETLPipeline:
         self.processed_dir.mkdir(parents=True, exist_ok=True)
 
     @classmethod
-    def from_config(cls, config_path: str | Path = "configs/system.yaml") -> "ETLPipeline":
+    def from_config(cls, config_path: str | Path = "configs/system.yaml") -> ETLPipeline:
         """Load ETL config from a system YAML config file."""
         cfg = OmegaConf.load(config_path)
         return cls(ETLConfig.from_omegaconf(cfg))
@@ -282,7 +287,8 @@ class ETLPipeline:
         # First split: train vs (val + test)
         test_val_frac = self.config.val_frac + self.config.test_frac
         X_train, X_temp, y_train, y_temp = train_test_split(
-            X, y,
+            X,
+            y,
             test_size=test_val_frac,
             stratify=y,
             random_state=self.config.random_seed,
@@ -291,7 +297,8 @@ class ETLPipeline:
         # Second split: val vs test (from the held-out portion)
         val_rel_frac = self.config.val_frac / test_val_frac
         X_val, X_test, y_val, y_test = train_test_split(
-            X_temp, y_temp,
+            X_temp,
+            y_temp,
             test_size=(1 - val_rel_frac),
             stratify=y_temp,
             random_state=self.config.random_seed,
@@ -366,12 +373,8 @@ class ETLPipeline:
         splits.X_train.assign(label=splits.y_train).to_parquet(
             out_dir / "train.parquet", index=False
         )
-        splits.X_val.assign(label=splits.y_val).to_parquet(
-            out_dir / "val.parquet", index=False
-        )
-        splits.X_test.assign(label=splits.y_test).to_parquet(
-            out_dir / "test.parquet", index=False
-        )
+        splits.X_val.assign(label=splits.y_val).to_parquet(out_dir / "val.parquet", index=False)
+        splits.X_test.assign(label=splits.y_test).to_parquet(out_dir / "test.parquet", index=False)
 
         # Save metadata
         meta = {
@@ -442,6 +445,7 @@ class ETLPipeline:
 
 
 # ─── CLI entry point ──────────────────────────────────────────────────────────
+
 
 def main() -> None:
     """Run the ETL pipeline from the command line."""

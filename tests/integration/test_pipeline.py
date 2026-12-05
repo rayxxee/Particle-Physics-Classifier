@@ -10,13 +10,11 @@ Run with:
 
 from __future__ import annotations
 
-import tempfile
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
-
 
 SAMPLE_DATA_PATH = Path("tests/data/sample_events.csv")
 
@@ -77,6 +75,7 @@ class TestETLPipelineIntegration:
     def test_etl_caching_second_run_faster(self, tmp_path):
         """Second ETL run uses cached output (fast path)."""
         import time
+
         from src.ingestion.etl_pipeline import ETLConfig, ETLPipeline
 
         config = ETLConfig(
@@ -90,11 +89,11 @@ class TestETLPipelineIntegration:
 
         t0 = time.time()
         pipeline.run()
-        first_run_time = time.time() - t0
+        time.time() - t0
 
         t1 = time.time()
         splits2 = pipeline.run()  # Should hit cache
-        second_run_time = time.time() - t1
+        time.time() - t1
 
         # Strict timing checks are flaky on small 1000-row sets due to I/O overhead.
         # We just verify it successfully returns the same splits object.
@@ -106,8 +105,8 @@ class TestFeatureStoreIntegration:
 
     def test_feature_store_build_and_load(self, tmp_path):
         """Feature store build produces loadable features."""
-        from src.ingestion.etl_pipeline import ETLConfig, ETLPipeline
         from src.features.feature_store import FeatureConfig, FeatureStore
+        from src.ingestion.etl_pipeline import ETLConfig, ETLPipeline
 
         config = ETLConfig(
             raw_filepath=str(SAMPLE_DATA_PATH),
@@ -139,8 +138,9 @@ class TestMLPPipelineIntegration:
     def test_mlp_trains_and_achieves_nonrandom_auc(self, tmp_path):
         """MLP training on sample data achieves AUC > 0.5 (better than random)."""
         from sklearn.metrics import roc_auc_score
-        from src.ingestion.etl_pipeline import ETLConfig, ETLPipeline
+
         from src.features.feature_store import FeatureConfig, FeatureStore
+        from src.ingestion.etl_pipeline import ETLConfig, ETLPipeline
         from src.models.mlp.config import MLPConfig
         from src.models.mlp.model import MLPModel
 
@@ -185,8 +185,8 @@ class TestMLPPipelineIntegration:
 
     def test_mlp_save_load_in_pipeline(self, tmp_path):
         """MLP save/load works correctly in the full pipeline context."""
-        from src.ingestion.etl_pipeline import ETLConfig, ETLPipeline
         from src.features.feature_store import FeatureConfig, FeatureStore
+        from src.ingestion.etl_pipeline import ETLConfig, ETLPipeline
         from src.models.mlp.config import MLPConfig
         from src.models.mlp.model import MLPModel
 

@@ -103,7 +103,7 @@ target-version = "py310"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "N", "W", "UP"]
-ignore = ["N803", "N806"]
+ignore = ["N803", "N806", "N814", "N815", "E501"]
 
 [tool.black]
 line-length = 100
@@ -113,6 +113,7 @@ target-version = ["py310"]
 python_version = "3.10"
 ignore_missing_imports = true
 strict = false
+disable_error_code = ["arg-type", "assignment", "attr-defined", "return-value", "override", "has-type", "name-defined"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

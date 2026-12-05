@@ -21,10 +21,14 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from src.evaluation.evaluation_pipeline import EvaluationConfig, EvaluationPipeline, EvaluationResult
-
+from src.evaluation.evaluation_pipeline import (
+    EvaluationConfig,
+    EvaluationPipeline,
+    EvaluationResult,
+)
 
 # ─── Fixtures ─────────────────────────────────────────────────────────────────
+
 
 @pytest.fixture
 def toy_y_true():
@@ -52,6 +56,7 @@ def random_scores(toy_y_true):
 
 class _DummyModel:
     """Minimal model-like object with predict_proba()."""
+
     model_name = "dummy"
 
     def __init__(self, scores):
@@ -62,6 +67,7 @@ class _DummyModel:
 
 
 # ─── EvaluationConfig tests ───────────────────────────────────────────────────
+
 
 class TestEvaluationConfig:
 
@@ -85,6 +91,7 @@ class TestEvaluationConfig:
 
 # ─── EvaluationResult tests ───────────────────────────────────────────────────
 
+
 class TestEvaluationResult:
 
     def test_default_result_valid(self):
@@ -96,9 +103,16 @@ class TestEvaluationResult:
         result = EvaluationResult(roc_auc=0.85, average_precision=0.80)
         d = result.to_dict()
         required = [
-            "roc_auc", "average_precision", "best_f1", "best_accuracy",
-            "best_threshold", "best_punzi_fom", "best_punzi_threshold",
-            "calibration_ece", "n_signal", "n_background",
+            "roc_auc",
+            "average_precision",
+            "best_f1",
+            "best_accuracy",
+            "best_threshold",
+            "best_punzi_fom",
+            "best_punzi_threshold",
+            "calibration_ece",
+            "n_signal",
+            "n_background",
         ]
         for key in required:
             assert key in d, f"Missing key: {key}"
@@ -111,6 +125,7 @@ class TestEvaluationResult:
 
 
 # ─── EvaluationPipeline metric tests ─────────────────────────────────────────
+
 
 class TestEvaluationPipeline:
 
@@ -199,8 +214,7 @@ class TestEvaluationPipeline:
         """model_name from model object is stored in result."""
         with tempfile.TemporaryDirectory() as tmp:
             pipeline = self._make_pipeline(tmp)
-            result = pipeline.evaluate(_DummyModel(good_scores), None, toy_y_true,
-                                       run_name="myrun")
+            result = pipeline.evaluate(_DummyModel(good_scores), None, toy_y_true, run_name="myrun")
         assert result.model_name == "dummy"
         assert result.run_name == "myrun"
 

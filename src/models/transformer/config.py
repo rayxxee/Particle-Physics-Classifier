@@ -152,14 +152,13 @@ class TransformerConfig:
 
     def config_hash(self) -> str:
         """SHA-256 hash for cache keying."""
-        return hashlib.sha256(
-            json.dumps(self.to_dict(), sort_keys=True).encode()
-        ).hexdigest()[:12]
+        return hashlib.sha256(json.dumps(self.to_dict(), sort_keys=True).encode()).hexdigest()[:12]
 
     @classmethod
-    def from_yaml(cls, path: str | Path) -> "TransformerConfig":
+    def from_yaml(cls, path: str | Path) -> TransformerConfig:
         """Load TransformerConfig from YAML file."""
         import yaml
+
         with open(path) as f:
             raw = yaml.safe_load(f)
         known = set(cls.__dataclass_fields__)

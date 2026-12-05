@@ -22,8 +22,8 @@ import pytest
 from src.models.bdt.config import BDTConfig
 from src.models.bdt.model import BDTModel
 
-
 # ─── Fixtures ─────────────────────────────────────────────────────────────────
+
 
 @pytest.fixture
 def toy_data():
@@ -67,6 +67,7 @@ def small_lgbm_config():
 
 # ─── BDTConfig tests ──────────────────────────────────────────────────────────
 
+
 class TestBDTConfig:
 
     def test_default_config_is_xgboost(self):
@@ -107,6 +108,7 @@ class TestBDTConfig:
 
 # ─── BDTModel tests ───────────────────────────────────────────────────────────
 
+
 class TestBDTModelXGBoost:
 
     def test_fit_returns_float(self, small_xgb_config, toy_data):
@@ -140,6 +142,7 @@ class TestBDTModelXGBoost:
         """XGBoost AUC > 0.5 on linearly separable data."""
         pytest.importorskip("xgboost")
         from sklearn.metrics import roc_auc_score
+
         X, y = toy_data
         model = BDTModel(small_xgb_config)
         model.fit(X[:300], y[:300], X[300:], y[300:])
@@ -162,7 +165,9 @@ class TestBDTModelXGBoost:
             scores_after = loaded.predict_proba(X)
 
         np.testing.assert_allclose(
-            scores_before, scores_after, rtol=1e-5,
+            scores_before,
+            scores_after,
+            rtol=1e-5,
             err_msg="Predictions differ after save/load",
         )
 
@@ -178,6 +183,7 @@ class TestBDTModelXGBoost:
         """BDTModel accepts pandas DataFrame input."""
         pytest.importorskip("xgboost")
         import pandas as pd
+
         X, y = toy_data
         X_df = pd.DataFrame(X, columns=[f"f{i}" for i in range(X.shape[1])])
         y_s = pd.Series(y)
@@ -221,6 +227,7 @@ class TestBDTModelLightGBM:
         """LightGBM AUC > 0.5 on separable data."""
         pytest.importorskip("lightgbm")
         from sklearn.metrics import roc_auc_score
+
         X, y = toy_data
         model = BDTModel(small_lgbm_config)
         model.fit(X[:300], y[:300], X[300:], y[300:])

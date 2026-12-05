@@ -48,6 +48,7 @@ log = get_logger(__name__)
 
 # ─── PyTorch Module (lazy builds) ─────────────────────────────────────────────
 
+
 class ParticleTransformerNet:
     """
     Namespace for the PyTorch nn.Module and builder.
@@ -57,7 +58,6 @@ class ParticleTransformerNet:
     @staticmethod
     def build(config: TransformerConfig):
         """Build the Particle Transformer nn.Module. All torch imports inside."""
-        import math
 
         import torch
         import torch.nn as nn
@@ -95,7 +95,7 @@ class ParticleTransformerNet:
                     dropout=cfg.dropout,
                     activation="gelu",
                     batch_first=True,  # (batch, seq, d_model)
-                    norm_first=True,   # Pre-LN: more stable training
+                    norm_first=True,  # Pre-LN: more stable training
                 )
                 self.encoder = nn.TransformerEncoder(
                     encoder_layer,
@@ -107,18 +107,22 @@ class ParticleTransformerNet:
                 head_layers: list[nn.Module] = []
                 h_in = cfg.d_model
                 for h_dim in cfg.head_dims:
-                    head_layers.extend([
-                        nn.LayerNorm(h_in),
-                        nn.Linear(h_in, h_dim),
-                        nn.GELU(),
-                        nn.Dropout(p=cfg.head_dropout),
-                    ])
+                    head_layers.extend(
+                        [
+                            nn.LayerNorm(h_in),
+                            nn.Linear(h_in, h_dim),
+                            nn.GELU(),
+                            nn.Dropout(p=cfg.head_dropout),
+                        ]
+                    )
                     h_in = h_dim
-                head_layers.extend([
-                    nn.LayerNorm(h_in),
-                    nn.Linear(h_in, 1),
-                    nn.Sigmoid(),
-                ])
+                head_layers.extend(
+                    [
+                        nn.LayerNorm(h_in),
+                        nn.Linear(h_in, 1),
+                        nn.Sigmoid(),
+                    ]
+                )
                 self.head = nn.Sequential(*head_layers)
 
                 self._init_weights()
@@ -226,6 +230,7 @@ class ParticleTransformerNet:
 
 # ─── TransformerModel (BaseModel interface) ────────────────────────────────────
 
+
 class TransformerModel(BaseModel):
     """
     Particle Transformer for particle physics event classification.
@@ -292,12 +297,14 @@ class TransformerModel(BaseModel):
 
         self._is_fitted = True
         self._fit_time_s = history.get("fit_time_s")
-        self._metadata.update({
-            "best_val_auc": history.get("best_val_auc"),
-            "best_epoch": history.get("best_epoch"),
-            "n_parameters": self._net.n_parameters() if self._net else None,
-            "history": history,
-        })
+        self._metadata.update(
+            {
+                "best_val_auc": history.get("best_val_auc"),
+                "best_epoch": history.get("best_epoch"),
+                "n_parameters": self._net.n_parameters() if self._net else None,
+                "history": history,
+            }
+        )
 
         return history.get("best_val_auc", 0.0)
 
@@ -312,9 +319,7 @@ class TransformerModel(BaseModel):
             1D float32 array of shape (n_events,), values in [0, 1].
         """
         if not self._is_fitted or self._net is None:
-            raise RuntimeError(
-                "TransformerModel has not been fitted. Call .fit() first."
-            )
+            raise RuntimeError("TransformerModel has not been fitted. Call .fit() first.")
 
         import torch
 

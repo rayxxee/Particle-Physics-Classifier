@@ -30,9 +30,8 @@ from __future__ import annotations
 
 import hashlib
 import json
-import tempfile
 import warnings
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -48,6 +47,7 @@ log = get_logger(__name__)
 
 
 # ─── Config dataclass ─────────────────────────────────────────────────────────
+
 
 @dataclass
 class EvaluationConfig:
@@ -87,6 +87,7 @@ class EvaluationConfig:
 
 
 # ─── Result dataclass ─────────────────────────────────────────────────────────
+
 
 @dataclass
 class EvaluationResult:
@@ -156,6 +157,7 @@ class EvaluationResult:
 
 
 # ─── Main pipeline ─────────────────────────────────────────────────────────────
+
 
 class EvaluationPipeline:
     """
@@ -252,9 +254,7 @@ class EvaluationPipeline:
         result.calibration_ece = ece
 
         # ── 5. Punzi FOM ──────────────────────────────────────────────────────
-        punzi_path, best_fom, best_punzi_thresh = self._plot_punzi_fom(
-            y_np, y_scores, run_name
-        )
+        punzi_path, best_fom, best_punzi_thresh = self._plot_punzi_fom(y_np, y_scores, run_name)
         plot_paths.append(str(punzi_path))
         result.best_punzi_fom = best_fom
         result.best_punzi_threshold = best_punzi_thresh
@@ -332,8 +332,13 @@ class EvaluationPipeline:
 
         fig, ax = plt.subplots(figsize=(8, 6))
         ax.plot(recall, precision, color="#8b5cf6", lw=2, label=f"AP = {ap:.4f}")
-        ax.axhline(y=baseline, color="#ef4444", linestyle="--", alpha=0.6,
-                   label=f"Random baseline ({baseline:.3f})")
+        ax.axhline(
+            y=baseline,
+            color="#ef4444",
+            linestyle="--",
+            alpha=0.6,
+            label=f"Random baseline ({baseline:.3f})",
+        )
         ax.fill_between(recall, precision, alpha=0.08, color="#8b5cf6")
         ax.set_xlabel("Recall", fontsize=11)
         ax.set_ylabel("Precision", fontsize=11)
@@ -361,7 +366,6 @@ class EvaluationPipeline:
         Returns:
             (path, best_f1, best_accuracy, best_threshold_for_f1)
         """
-        from sklearn.metrics import f1_score
 
         thresholds = np.linspace(0.0, 1.0, self.config.n_threshold_steps)
         accuracies, f1s, precisions, recalls = [], [], [], []
@@ -394,8 +398,13 @@ class EvaluationPipeline:
         # Accuracy + F1
         axes[0].plot(thresholds, accuracies, label="Accuracy", color="#3b82f6", lw=2)
         axes[0].plot(thresholds, f1s, label="F1 Score", color="#10b981", lw=2)
-        axes[0].axvline(x=best_thresh, color="#f59e0b", linestyle="--", alpha=0.8,
-                        label=f"Best F1 threshold ({best_thresh:.2f})")
+        axes[0].axvline(
+            x=best_thresh,
+            color="#f59e0b",
+            linestyle="--",
+            alpha=0.8,
+            label=f"Best F1 threshold ({best_thresh:.2f})",
+        )
         axes[0].set_xlabel("Decision Threshold", fontsize=11)
         axes[0].set_ylabel("Score", fontsize=11)
         axes[0].set_title("Accuracy & F1 vs Threshold")
@@ -406,8 +415,13 @@ class EvaluationPipeline:
         # Precision + Recall
         axes[1].plot(thresholds, precisions, label="Precision", color="#ef4444", lw=2)
         axes[1].plot(thresholds, recalls, label="Recall", color="#8b5cf6", lw=2)
-        axes[1].axvline(x=best_thresh, color="#f59e0b", linestyle="--", alpha=0.8,
-                        label=f"Best F1 threshold ({best_thresh:.2f})")
+        axes[1].axvline(
+            x=best_thresh,
+            color="#f59e0b",
+            linestyle="--",
+            alpha=0.8,
+            label=f"Best F1 threshold ({best_thresh:.2f})",
+        )
         axes[1].set_xlabel("Decision Threshold", fontsize=11)
         axes[1].set_ylabel("Score", fontsize=11)
         axes[1].set_title("Precision & Recall vs Threshold")
@@ -457,8 +471,9 @@ class EvaluationPipeline:
 
         fig, ax = plt.subplots(figsize=(7, 7))
         ax.plot([0, 1], [0, 1], "k--", alpha=0.6, label="Perfect calibration")
-        ax.plot(mean_pred, frac_pos, "o-", color="#3b82f6", lw=2, ms=6,
-                label=f"Model (ECE={ece:.4f})")
+        ax.plot(
+            mean_pred, frac_pos, "o-", color="#3b82f6", lw=2, ms=6, label=f"Model (ECE={ece:.4f})"
+        )
         ax.fill_between(mean_pred, frac_pos, mean_pred, alpha=0.1, color="#3b82f6")
         ax.set_xlabel("Mean Predicted Probability", fontsize=11)
         ax.set_ylabel("Fraction of Positives", fontsize=11)
@@ -513,8 +528,13 @@ class EvaluationPipeline:
 
         fig, ax = plt.subplots(figsize=(9, 5))
         ax.plot(thresholds, fom_values, color="#f59e0b", lw=2.5, label=f"Punzi FOM (a={a})")
-        ax.axvline(x=best_thresh, color="#ef4444", linestyle="--", alpha=0.8,
-                   label=f"Optimal cut: {best_thresh:.3f} (FOM={best_fom:.2f})")
+        ax.axvline(
+            x=best_thresh,
+            color="#ef4444",
+            linestyle="--",
+            alpha=0.8,
+            label=f"Optimal cut: {best_thresh:.3f} (FOM={best_fom:.2f})",
+        )
         ax.scatter([best_thresh], [best_fom], color="#ef4444", s=80, zorder=5)
         ax.set_xlabel("Decision Threshold", fontsize=11)
         ax.set_ylabel(f"Punzi FOM = S / ({a}/2 + √B)", fontsize=11)
@@ -524,8 +544,15 @@ class EvaluationPipeline:
         ax.set_xlim(0, 1)
 
         # Annotate the physics formula
-        ax.text(0.02, 0.95, f"FOM = S / ({a}/2 + √B)", transform=ax.transAxes,
-                fontsize=9, color="gray", va="top")
+        ax.text(
+            0.02,
+            0.95,
+            f"FOM = S / ({a}/2 + √B)",
+            transform=ax.transAxes,
+            fontsize=9,
+            color="gray",
+            va="top",
+        )
 
         fig.tight_layout()
         out_path = self._output_dir / f"punzi_fom_{run_name}.png"
@@ -562,6 +589,7 @@ class EvaluationPipeline:
     @staticmethod
     def _compute_roc_auc(y_true: np.ndarray, y_scores: np.ndarray) -> float:
         from sklearn.metrics import roc_auc_score
+
         try:
             return float(roc_auc_score(y_true, y_scores))
         except Exception:
@@ -570,6 +598,7 @@ class EvaluationPipeline:
     @staticmethod
     def _compute_ap(y_true: np.ndarray, y_scores: np.ndarray) -> float:
         from sklearn.metrics import average_precision_score
+
         try:
             return float(average_precision_score(y_true, y_scores))
         except Exception:

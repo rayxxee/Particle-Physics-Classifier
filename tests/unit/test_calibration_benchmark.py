@@ -1,5 +1,4 @@
 import json
-from pathlib import Path
 
 import numpy as np
 
@@ -76,4 +75,9 @@ def test_model_benchmark_compare(tmp_path):
     assert compute_ece(y_test, models["m1"].predict_proba(X_test)) >= 0.0
     assert signal_significance(25.0, 25.0) == 5.0
     assert punzi_figure_of_merit(0.5, 25.0) > 0
-    assert background_rejection_at_fpr(y_test, models["m1"].predict_proba(X_test))["background_rejection"] >= 1.0
+    assert (
+        background_rejection_at_fpr(y_test, models["m1"].predict_proba(X_test))[
+            "background_rejection"
+        ]
+        >= 1.0
+    )

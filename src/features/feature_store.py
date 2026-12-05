@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Literal
 
@@ -48,6 +48,7 @@ log = get_logger(__name__)
 
 # ─── Feature Configuration ────────────────────────────────────────────────────
 
+
 @dataclass
 class FeatureConfig:
     """
@@ -61,6 +62,7 @@ class FeatureConfig:
                               "zero" fills with 0.0, "median" fills with column median.
         dtype:                NumPy dtype for feature arrays.
     """
+
     include_low_level: bool = True
     include_dataset_hl: bool = True
     include_derived_hl: bool = True
@@ -73,6 +75,7 @@ class FeatureConfig:
 
 
 # ─── Feature Store ────────────────────────────────────────────────────────────
+
 
 class FeatureStore:
     """
@@ -154,7 +157,9 @@ class FeatureStore:
             out_path = self._cache_path(version, split_name)
             out_path.parent.mkdir(parents=True, exist_ok=True)
             df_out.to_parquet(out_path, index=False)
-            log.debug("Cached split", split=split_name, n_rows=len(df_out), n_features=len(feature_cols))
+            log.debug(
+                "Cached split", split=split_name, n_rows=len(df_out), n_features=len(feature_cols)
+            )
 
         # Save metadata
         meta = {
@@ -191,15 +196,12 @@ class FeatureStore:
         """
         version = version or self._version or self._latest_version()
         if version is None:
-            raise RuntimeError(
-                "No feature store version found. Run store.build(splits) first."
-            )
+            raise RuntimeError("No feature store version found. Run store.build(splits) first.")
 
         path = self._cache_path(version, split)
         if not path.exists():
             raise FileNotFoundError(
-                f"Feature cache not found: {path}\n"
-                "Run store.build(splits) to create it."
+                f"Feature cache not found: {path}\n" "Run store.build(splits) to create it."
             )
 
         df = pd.read_parquet(path)
@@ -229,10 +231,7 @@ class FeatureStore:
         return self.cache_dir / version / "metadata.json"
 
     def _cache_exists(self, version: str) -> bool:
-        return all(
-            self._cache_path(version, s).exists()
-            for s in self.SPLIT_NAMES
-        )
+        return all(self._cache_path(version, s).exists() for s in self.SPLIT_NAMES)
 
     def _latest_version(self) -> str | None:
         """Return the most recently created version."""
@@ -250,17 +249,11 @@ class FeatureStore:
         # Build based on config
         desired: list[str] = []
         if self.config.include_low_level:
-            desired += [
-                c for c in FEATURE_COLUMNS[:21] if c in all_cols
-            ]  # first 21 = low level
+            desired += [c for c in FEATURE_COLUMNS[:21] if c in all_cols]  # first 21 = low level
         if self.config.include_dataset_hl:
-            desired += [
-                c for c in FEATURE_COLUMNS[21:] if c in all_cols
-            ]  # last 7 = dataset HL
+            desired += [c for c in FEATURE_COLUMNS[21:] if c in all_cols]  # last 7 = dataset HL
         if self.config.include_derived_hl:
-            desired += [
-                c for c in self._hl_builder.DERIVED_COLUMNS if c in all_cols
-            ]
+            desired += [c for c in self._hl_builder.DERIVED_COLUMNS if c in all_cols]
 
         # Remove duplicates (maintain order)
         seen: set[str] = set()

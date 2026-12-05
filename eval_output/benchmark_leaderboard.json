@@ -20,9 +20,9 @@
       "signal_eff_at_1pct_fpr": 0.0,
       "background_rejection_at_1pct_fpr": 74.0,
       "n_parameters": 15425,
-      "fit_time_s": 0.6098825931549072,
-      "latency_ms_per_event": 0.006815333338939429,
-      "latency_ms_per_1k": 4.378000000239505,
+      "fit_time_s": 1.0315196514129639,
+      "latency_ms_per_event": 0.016035333343703922,
+      "latency_ms_per_1k": 17.883333324183088,
       "rank": 1
     },
     {
@@ -42,9 +42,9 @@
       "signal_eff_at_1pct_fpr": 0.0,
       "background_rejection_at_1pct_fpr": 74.0,
       "n_parameters": 22049,
-      "fit_time_s": 2.5584826469421387,
-      "latency_ms_per_event": 0.02763799999835707,
-      "latency_ms_per_1k": 26.889333336536463,
+      "fit_time_s": 4.075637578964233,
+      "latency_ms_per_event": 0.05352400000750398,
+      "latency_ms_per_1k": 54.768666668678634,
       "rank": 2
     },
     {
@@ -64,9 +64,9 @@
       "signal_eff_at_1pct_fpr": 0.0,
       "background_rejection_at_1pct_fpr": 74.0,
       "n_parameters": null,
-      "fit_time_s": 0.027668476104736328,
-      "latency_ms_per_event": 0.009584666665129285,
-      "latency_ms_per_1k": 11.845333331924243,
+      "fit_time_s": 0.07409787178039551,
+      "latency_ms_per_event": 0.024467333326659475,
+      "latency_ms_per_1k": 20.70199998949344,
       "rank": 3
     },
     {
@@ -86,9 +86,9 @@
       "signal_eff_at_1pct_fpr": 0.0,
       "background_rejection_at_1pct_fpr": 1000000.0,
       "n_parameters": null,
-      "fit_time_s": 0.048258066177368164,
-      "latency_ms_per_event": 0.007508666664458967,
-      "latency_ms_per_1k": 6.260666668822523,
+      "fit_time_s": 0.21053218841552734,
+      "latency_ms_per_event": 0.026424000000891585,
+      "latency_ms_per_1k": 28.507333336165175,
       "rank": 4
     },
     {
@@ -108,9 +108,9 @@
       "signal_eff_at_1pct_fpr": 0.0,
       "background_rejection_at_1pct_fpr": 74.0,
       "n_parameters": 9153,
-      "fit_time_s": 1.3868324756622314,
-      "latency_ms_per_event": 0.17131066666479455,
-      "latency_ms_per_1k": 171.72333333898374,
+      "fit_time_s": 1.9905574321746826,
+      "latency_ms_per_event": 0.3315133333429306,
+      "latency_ms_per_1k": 407.8553333238233,
       "rank": 5
     },
     {
@@ -130,9 +130,9 @@
       "signal_eff_at_1pct_fpr": 0.0,
       "background_rejection_at_1pct_fpr": 1000000.0,
       "n_parameters": 44056,
-      "fit_time_s": 0.40340137481689453,
-      "latency_ms_per_event": 0.01427000000452002,
-      "latency_ms_per_1k": 11.789999995623171,
+      "fit_time_s": 0.8723840713500977,
+      "latency_ms_per_event": 0.03196466665637369,
+      "latency_ms_per_1k": 28.49933332375561,
       "rank": 6
     }
   ],

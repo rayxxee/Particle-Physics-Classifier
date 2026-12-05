@@ -26,11 +26,19 @@ class AttentionVisualizer:
         """
         net = getattr(self.model_wrapper, "_net", None)
         if net is None or not getattr(self.model_wrapper, "_is_fitted", False):
-            raise RuntimeError("TransformerModel must be fitted/loaded before extracting attention.")
+            raise RuntimeError(
+                "TransformerModel must be fitted/loaded before extracting attention."
+            )
         if not hasattr(net, "get_attention_weights"):
-            raise RuntimeError("Underlying Transformer network does not expose get_attention_weights().")
+            raise RuntimeError(
+                "Underlying Transformer network does not expose get_attention_weights()."
+            )
 
-        X_np = self.model_wrapper._to_numpy(X) if hasattr(X, "values") else np.asarray(X, dtype=np.float32)
+        X_np = (
+            self.model_wrapper._to_numpy(X)
+            if hasattr(X, "values")
+            else np.asarray(X, dtype=np.float32)
+        )
         if X_np.ndim == 1:
             X_np = X_np.reshape(1, -1)
         X_3d = self.model_wrapper._reshape_input(X_np)

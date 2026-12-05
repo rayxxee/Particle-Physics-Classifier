@@ -24,8 +24,8 @@ import pytest
 
 from src.models.gnn.config import GNNConfig
 
-
 # ─── Fixtures ─────────────────────────────────────────────────────────────────
+
 
 @pytest.fixture
 def toy_data_flat():
@@ -34,9 +34,9 @@ def toy_data_flat():
     n = 200
     X = rng.normal(size=(n, 28)).astype(np.float32)
     # Signal: slightly different distribution
-    X[:n // 2] += 0.5
+    X[: n // 2] += 0.5
     y = np.zeros(n, dtype=np.float32)
-    y[:n // 2] = 1.0
+    y[: n // 2] = 1.0
     idx = rng.permutation(n)
     return X[idx], y[idx]
 
@@ -47,9 +47,9 @@ def toy_data_3d():
     rng = np.random.default_rng(42)
     n = 200
     X = rng.normal(size=(n, 4, 7)).astype(np.float32)
-    X[:n // 2] += 0.5
+    X[: n // 2] += 0.5
     y = np.zeros(n, dtype=np.float32)
-    y[:n // 2] = 1.0
+    y[: n // 2] = 1.0
     idx = rng.permutation(n)
     return X[idx], y[idx]
 
@@ -58,7 +58,7 @@ def toy_data_3d():
 def small_gnn_config():
     """Tiny GNN config for fast unit tests."""
     return GNNConfig(
-        k_neighbors=3,          # small k for tiny graphs
+        k_neighbors=3,  # small k for tiny graphs
         n_particles=4,
         n_node_features=7,
         n_edge_conv_layers=2,
@@ -75,6 +75,7 @@ def small_gnn_config():
 
 
 # ─── GNNConfig tests ──────────────────────────────────────────────────────────
+
 
 class TestGNNConfig:
 
@@ -103,11 +104,13 @@ class TestGNNConfig:
 
 # ─── GNNModel input reshape tests (no torch_geometric needed) ─────────────────
 
+
 class TestGNNModelReshape:
 
     def test_reshape_flat_to_3d(self, small_gnn_config):
         """_reshape_input converts (n, 28) → (n, 4, 7)."""
         from src.models.gnn.model import GNNModel
+
         model = GNNModel(small_gnn_config)
         X = np.random.randn(100, 28).astype(np.float32)
         X_3d = model._reshape_input(X)
@@ -116,6 +119,7 @@ class TestGNNModelReshape:
     def test_reshape_already_3d_unchanged(self, small_gnn_config):
         """_reshape_input returns 3D input as-is."""
         from src.models.gnn.model import GNNModel
+
         model = GNNModel(small_gnn_config)
         X = np.random.randn(100, 4, 7).astype(np.float32)
         X_out = model._reshape_input(X)
@@ -124,6 +128,7 @@ class TestGNNModelReshape:
     def test_reshape_with_truncation(self, small_gnn_config):
         """_reshape_input truncates extra features."""
         from src.models.gnn.model import GNNModel
+
         model = GNNModel(small_gnn_config)
         X = np.random.randn(50, 35).astype(np.float32)  # extra features
         X_out = model._reshape_input(X)
@@ -132,6 +137,7 @@ class TestGNNModelReshape:
     def test_predict_before_fit_raises(self, small_gnn_config):
         """predict_proba() raises if model not fitted."""
         from src.models.gnn.model import GNNModel
+
         model = GNNModel(small_gnn_config)
         X = np.random.randn(10, 28).astype(np.float32)
         with pytest.raises(RuntimeError, match="not been fitted"):
@@ -140,12 +146,14 @@ class TestGNNModelReshape:
 
 # ─── GNNModel training tests (requires torch_geometric) ───────────────────────
 
+
 class TestGNNModelWithPyG:
 
     def test_fit_returns_float(self, small_gnn_config, toy_data_flat):
         """fit() returns float best_val_auc."""
         pytest.importorskip("torch_geometric")
         from src.models.gnn.model import GNNModel
+
         X, y = toy_data_flat
         model = GNNModel(small_gnn_config)
         result = model.fit(X[:150], y[:150], X[150:], y[150:])
@@ -156,6 +164,7 @@ class TestGNNModelWithPyG:
         """predict_proba() returns 1D array of correct length."""
         pytest.importorskip("torch_geometric")
         from src.models.gnn.model import GNNModel
+
         X, y = toy_data_flat
         model = GNNModel(small_gnn_config)
         model.fit(X[:150], y[:150], X[150:], y[150:])
@@ -166,6 +175,7 @@ class TestGNNModelWithPyG:
         """predict_proba() outputs are in [0, 1]."""
         pytest.importorskip("torch_geometric")
         from src.models.gnn.model import GNNModel
+
         X, y = toy_data_flat
         model = GNNModel(small_gnn_config)
         model.fit(X[:150], y[:150], X[150:], y[150:])
@@ -176,6 +186,7 @@ class TestGNNModelWithPyG:
         """GNNModel accepts 3D input directly."""
         pytest.importorskip("torch_geometric")
         from src.models.gnn.model import GNNModel
+
         X, y = toy_data_3d
         model = GNNModel(small_gnn_config)
         result = model.fit(X[:150], y[:150], X[150:], y[150:])
@@ -185,6 +196,7 @@ class TestGNNModelWithPyG:
         """Save/load roundtrip preserves predictions."""
         pytest.importorskip("torch_geometric")
         from src.models.gnn.model import GNNModel
+
         X, y = toy_data_flat
         model = GNNModel(small_gnn_config)
         model.fit(X[:150], y[:150], X[150:], y[150:])
@@ -202,6 +214,7 @@ class TestGNNModelWithPyG:
         """summary() includes expected keys after fitting."""
         pytest.importorskip("torch_geometric")
         from src.models.gnn.model import GNNModel
+
         X, y = toy_data_flat
         model = GNNModel(small_gnn_config)
         model.fit(X[:150], y[:150], X[150:], y[150:])

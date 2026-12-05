@@ -56,8 +56,8 @@ DEFAULT_BRANCHES = {
     "met_phi": "MET_phi",
 }
 
-MAX_JETS = 4       # Pad/truncate jet arrays to this length
-MAX_LEPTONS = 2    # Pad/truncate lepton arrays to this length
+MAX_JETS = 4  # Pad/truncate jet arrays to this length
+MAX_LEPTONS = 2  # Pad/truncate lepton arrays to this length
 
 
 class RootReader:
@@ -101,8 +101,7 @@ class RootReader:
             import uproot
         except ImportError as e:
             raise ImportError(
-                "uproot is required to read ROOT files. "
-                "Install with: pip install uproot awkward"
+                "uproot is required to read ROOT files. " "Install with: pip install uproot awkward"
             ) from e
 
         root_file = uproot.open(str(self.filepath))
@@ -121,9 +120,7 @@ class RootReader:
 
         return root_file[self.tree_name]
 
-    def _pad_array(
-        self, array: Any, max_len: int, fill_value: float = 0.0
-    ) -> np.ndarray:
+    def _pad_array(self, array: Any, max_len: int, fill_value: float = 0.0) -> np.ndarray:
         """
         Pad or truncate a variable-length awkward array to a fixed length.
 
@@ -196,7 +193,14 @@ class RootReader:
                     rows[col_name] = padded[:, j].astype(np.float32)
 
         # ── Variable-length: leptons (take leading) ───────────────────────────
-        for lep_feat in ["muon_pt", "muon_eta", "muon_phi", "electron_pt", "electron_eta", "electron_phi"]:
+        for lep_feat in [
+            "muon_pt",
+            "muon_eta",
+            "muon_phi",
+            "electron_pt",
+            "electron_eta",
+            "electron_phi",
+        ]:
             if lep_feat in self.branches:
                 padded = self._pad_array(arrays[self.branches[lep_feat]], MAX_LEPTONS)
                 rows[lep_feat.replace("_", "_leading_", 1) + "_0"] = padded[:, 0].astype(np.float32)

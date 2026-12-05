@@ -141,7 +141,7 @@ class MLPConfig:
             raise ValueError(f"learning_rate must be in (0, 1). Got {self.learning_rate}")
 
     @classmethod
-    def from_yaml(cls, path: str | Path) -> "MLPConfig":
+    def from_yaml(cls, path: str | Path) -> MLPConfig:
         """Load MLPConfig from a YAML file (using OmegaConf)."""
         cfg = OmegaConf.load(path)
 
@@ -154,7 +154,9 @@ class MLPConfig:
             input_dim=OmegaConf.select(arch, "input_dim", default=28),
             hidden_dims=list(OmegaConf.select(arch, "hidden_dims", default=[512, 256, 128, 64])),
             batch_norm=OmegaConf.select(arch, "batch_norm", default=True),
-            dropout_rates=list(OmegaConf.select(arch, "dropout_rates", default=[0.3, 0.3, 0.2, 0.0])),
+            dropout_rates=list(
+                OmegaConf.select(arch, "dropout_rates", default=[0.3, 0.3, 0.2, 0.0])
+            ),
             epochs=OmegaConf.select(train, "epochs", default=100),
             batch_size=OmegaConf.select(train, "batch_size", default=4096),
             learning_rate=float(OmegaConf.select(train, "learning_rate", default=1e-3)),

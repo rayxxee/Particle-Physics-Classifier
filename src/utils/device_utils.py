@@ -18,7 +18,8 @@ Usage:
 from __future__ import annotations
 
 import contextlib
-from typing import Any, Generator
+from collections.abc import Generator
+from typing import Any
 
 
 def get_device(prefer: str | None = None) -> Any:
@@ -52,6 +53,7 @@ def get_device(prefer: str | None = None) -> Any:
 def _validate_device(device: Any) -> None:
     """Raise ValueError if requested device is not available."""
     import torch
+
     if device.type == "cuda" and not torch.cuda.is_available():
         raise ValueError("CUDA device requested but CUDA is not available.")
     if device.type == "mps":
@@ -82,6 +84,7 @@ def get_amp_scaler(device: Any) -> Any:
     """
     if is_amp_supported(device):
         import torch
+
         return torch.amp.GradScaler("cuda")
     return None
 
@@ -96,6 +99,7 @@ def get_amp_context(device: Any) -> Generator:
             outputs = model(inputs)
     """
     import torch
+
     if is_amp_supported(device):
         with torch.amp.autocast("cuda"):
             yield
@@ -106,6 +110,7 @@ def get_amp_context(device: Any) -> Generator:
 def device_info(device: Any) -> dict:
     """Return a dict of device metadata for logging."""
     import torch
+
     info: dict = {"device": str(device), "amp_supported": is_amp_supported(device)}
     if device.type == "cuda":
         info["gpu_name"] = torch.cuda.get_device_name(device)

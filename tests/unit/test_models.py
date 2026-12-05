@@ -14,18 +14,16 @@ Run with:
 from __future__ import annotations
 
 import tempfile
-from pathlib import Path
 
 import numpy as np
 import pytest
 import torch
 
-from src.models.base_model import BaseModel
 from src.models.mlp.config import MLPConfig
 from src.models.mlp.model import DeepMLP, MLPBlock, MLPModel
 
-
 # ─── Fixtures ─────────────────────────────────────────────────────────────────
+
 
 @pytest.fixture
 def small_config():
@@ -35,7 +33,7 @@ def small_config():
         hidden_dims=[32, 16],
         dropout_rates=[0.0, 0.0],
         batch_norm=True,
-        epochs=3,           # Just enough to verify training loop runs
+        epochs=3,  # Just enough to verify training loop runs
         batch_size=32,
         learning_rate=1e-3,
         early_stopping=False,
@@ -72,6 +70,7 @@ def mlp_model(small_config):
 
 # ─── DeepMLP architecture tests ───────────────────────────────────────────────
 
+
 class TestDeepMLP:
 
     def test_output_shape(self, small_config):
@@ -106,9 +105,9 @@ class TestDeepMLP:
         """BatchNorm layers exist when batch_norm=True."""
         net = DeepMLP(small_config)
         bn_layers = [m for m in net.modules() if isinstance(m, torch.nn.BatchNorm1d)]
-        assert len(bn_layers) == len(small_config.hidden_dims), (
-            f"Expected {len(small_config.hidden_dims)} BN layers, got {len(bn_layers)}"
-        )
+        assert len(bn_layers) == len(
+            small_config.hidden_dims
+        ), f"Expected {len(small_config.hidden_dims)} BN layers, got {len(bn_layers)}"
 
     def test_no_batch_norm_when_disabled(self, small_config):
         """No BatchNorm layers when batch_norm=False."""
@@ -142,6 +141,7 @@ class TestDeepMLP:
 
 
 # ─── MLPBlock tests ───────────────────────────────────────────────────────────
+
 
 class TestMLPBlock:
 
@@ -177,6 +177,7 @@ class TestMLPBlock:
 
 # ─── MLPModel (BaseModel interface) tests ─────────────────────────────────────
 
+
 class TestMLPModel:
 
     def test_predict_proba_output_range(self, mlp_model, toy_data):
@@ -210,6 +211,7 @@ class TestMLPModel:
     def test_training_improves_auc(self, mlp_model, toy_data):
         """Model AUC exceeds 0.5 on linearly separable data after training."""
         from sklearn.metrics import roc_auc_score
+
         X, y = toy_data
         n_train = int(0.8 * len(X))
         mlp_model.fit(X[:n_train], y[:n_train], X[n_train:], y[n_train:])
@@ -231,7 +233,9 @@ class TestMLPModel:
             scores_after = loaded_model.predict_proba(X)
 
         np.testing.assert_allclose(
-            scores_before, scores_after, rtol=1e-5,
+            scores_before,
+            scores_after,
+            rtol=1e-5,
             err_msg="Predictions differ after save/load roundtrip",
         )
 
@@ -247,6 +251,7 @@ class TestMLPModel:
     def test_accepts_dataframe_input(self, mlp_model, toy_data):
         """Model accepts pandas DataFrame as input."""
         import pandas as pd
+
         X, y = toy_data
         X_df = pd.DataFrame(X, columns=[f"f{i}" for i in range(X.shape[1])])
         y_series = pd.Series(y)
@@ -256,6 +261,7 @@ class TestMLPModel:
 
 
 # ─── MLPConfig tests ──────────────────────────────────────────────────────────
+
 
 class TestMLPConfig:
 

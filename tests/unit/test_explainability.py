@@ -49,7 +49,9 @@ def test_shap_explainer_bdt():
     X_val = rng.normal(size=(20, 6)).astype(np.float32)
     y_val = (X_val[:, 0] > 0).astype(int)
 
-    model = BDTModel(BDTConfig(model_type="xgboost", n_estimators=10, max_depth=3, early_stopping_rounds=5))
+    model = BDTModel(
+        BDTConfig(model_type="xgboost", n_estimators=10, max_depth=3, early_stopping_rounds=5)
+    )
     model.fit(X_tr, y_tr, X_val, y_val)
 
     explainer = SHAPExplainer(model, X_tr[:20])

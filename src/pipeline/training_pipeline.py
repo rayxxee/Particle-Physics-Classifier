@@ -62,7 +62,7 @@ class TrainingPipeline:
         self.registry = ExperimentRegistry()
 
     @classmethod
-    def from_config(cls, config_path: str | Path = "configs/system.yaml") -> "TrainingPipeline":
+    def from_config(cls, config_path: str | Path = "configs/system.yaml") -> TrainingPipeline:
         return cls(system_config_path=config_path)
 
     def _prepare_data(
@@ -202,14 +202,16 @@ class TrainingPipeline:
             run_id = run.info.run_id if run else f"local_{model_type}_{int(time.time())}"
 
             self.logger.log_params(model_config.to_dict())
-            self.logger.log_params({
-                "etl_version": splits.version,
-                "n_train": len(X_train),
-                "n_val": len(X_val),
-                "n_test": len(X_test),
-                "n_features": len(feature_names),
-                "feature_store_version": store._version,
-            })
+            self.logger.log_params(
+                {
+                    "etl_version": splits.version,
+                    "n_train": len(X_train),
+                    "n_val": len(X_val),
+                    "n_test": len(X_test),
+                    "n_features": len(feature_names),
+                    "feature_store_version": store._version,
+                }
+            )
 
             fit_metric = model.fit(X_train, y_train, X_val, y_val)
             history = model.history or {
@@ -249,14 +251,16 @@ class TrainingPipeline:
                 self.logger.log_history(history)
                 self.logger.log_training_curves(history)
 
-            self.logger.log_summary({
-                "val_auc": val_auc,
-                "test_auc": test_auc,
-                "best_epoch": float(history.get("best_epoch", 0) or 0),
-                "fit_time_s": float(history.get("fit_time_s", model._fit_time_s or 0.0)),
-                "calibrated_ece": cal_metrics["calibrated_ece"],
-                "calibrated_brier": cal_metrics["calibrated_brier"],
-            })
+            self.logger.log_summary(
+                {
+                    "val_auc": val_auc,
+                    "test_auc": test_auc,
+                    "best_epoch": float(history.get("best_epoch", 0) or 0),
+                    "fit_time_s": float(history.get("fit_time_s", model._fit_time_s or 0.0)),
+                    "calibrated_ece": cal_metrics["calibrated_ece"],
+                    "calibrated_brier": cal_metrics["calibrated_brier"],
+                }
+            )
             self.logger.log_roc_curve(
                 y_true=np.array(y_test),
                 y_scores=test_scores,
@@ -409,9 +413,7 @@ class TrainingPipeline:
             from src.models.normalizing_flow.model import NormalizingFlowModel
 
             cfg_file = (
-                Path(config_path)
-                if config_path
-                else Path("configs/normalizing_flow_default.yaml")
+                Path(config_path) if config_path else Path("configs/normalizing_flow_default.yaml")
             )
             config = (
                 NormalizingFlowConfig.from_yaml(cfg_file)

@@ -17,7 +17,8 @@ RUN pip install --no-cache-dir --upgrade pip && \
 
 COPY src/ ./src/
 COPY configs/ ./configs/
-COPY models/ ./models/
+# models/ is gitignored; mount trained artifacts at /app/models at runtime
+RUN mkdir -p ./models
 COPY eval_output/ ./eval_output/
 
 EXPOSE 8000

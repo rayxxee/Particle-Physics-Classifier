@@ -17,7 +17,6 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-
 # ─── Column name maps ──────────────────────────────────────────────────────────
 
 LEPTON_COLUMNS = {
@@ -122,9 +121,7 @@ class LowLevelExtractor:
 
     def all_jet_pts(self, df: pd.DataFrame) -> np.ndarray:
         """Return array of shape (n_events, 4) with all jet pTs."""
-        return np.stack(
-            [self.jet_pt(df, j) for j in range(1, 5)], axis=1
-        )
+        return np.stack([self.jet_pt(df, j) for j in range(1, 5)], axis=1)
 
     def n_jets_above_threshold(self, df: pd.DataFrame, pt_threshold: float = 30.0) -> np.ndarray:
         """
@@ -158,12 +155,27 @@ class LowLevelExtractor:
         for models that use raw detector variables only.
         """
         low_level_cols = [
-            "lepton_pt", "lepton_eta", "lepton_phi",
-            "missing_energy_magnitude", "missing_energy_phi",
-            "jet1_pt", "jet1_eta", "jet1_phi", "jet1_b_tag",
-            "jet2_pt", "jet2_eta", "jet2_phi", "jet2_b_tag",
-            "jet3_pt", "jet3_eta", "jet3_phi", "jet3_b_tag",
-            "jet4_pt", "jet4_eta", "jet4_phi", "jet4_b_tag",
+            "lepton_pt",
+            "lepton_eta",
+            "lepton_phi",
+            "missing_energy_magnitude",
+            "missing_energy_phi",
+            "jet1_pt",
+            "jet1_eta",
+            "jet1_phi",
+            "jet1_b_tag",
+            "jet2_pt",
+            "jet2_eta",
+            "jet2_phi",
+            "jet2_b_tag",
+            "jet3_pt",
+            "jet3_eta",
+            "jet3_phi",
+            "jet3_b_tag",
+            "jet4_pt",
+            "jet4_eta",
+            "jet4_phi",
+            "jet4_b_tag",
         ]
         available = [c for c in low_level_cols if c in df.columns]
         return df[available].copy()

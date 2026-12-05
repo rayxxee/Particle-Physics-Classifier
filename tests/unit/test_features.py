@@ -16,6 +16,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+from src.features.high_level_features import HighLevelFeatureBuilder
 from src.features.physics_features import (
     azimuthal_angle_difference,
     centrality,
@@ -27,52 +28,54 @@ from src.features.physics_features import (
     rapidity,
     transverse_mass,
 )
-from src.features.low_level_features import LowLevelExtractor
-from src.features.high_level_features import HighLevelFeatureBuilder
-
 
 # ─── Fixtures ─────────────────────────────────────────────────────────────────
+
 
 @pytest.fixture
 def sample_df():
     """A minimal HIGGS-format DataFrame for testing."""
     import pandas as pd
+
     np.random.seed(42)
     n = 100
-    return pd.DataFrame({
-        "label": np.random.randint(0, 2, n),
-        "lepton_pt":  np.random.uniform(25, 200, n).astype(np.float32),
-        "lepton_eta": np.random.uniform(-2.4, 2.4, n).astype(np.float32),
-        "lepton_phi": np.random.uniform(-np.pi, np.pi, n).astype(np.float32),
-        "missing_energy_magnitude": np.random.uniform(20, 300, n).astype(np.float32),
-        "missing_energy_phi": np.random.uniform(-np.pi, np.pi, n).astype(np.float32),
-        "jet1_pt":  np.random.uniform(30, 300, n).astype(np.float32),
-        "jet1_eta": np.random.uniform(-2.5, 2.5, n).astype(np.float32),
-        "jet1_phi": np.random.uniform(-np.pi, np.pi, n).astype(np.float32),
-        "jet1_b_tag": np.random.uniform(0, 1, n).astype(np.float32),
-        "jet2_pt":  np.random.uniform(30, 200, n).astype(np.float32),
-        "jet2_eta": np.random.uniform(-2.5, 2.5, n).astype(np.float32),
-        "jet2_phi": np.random.uniform(-np.pi, np.pi, n).astype(np.float32),
-        "jet2_b_tag": np.random.uniform(0, 1, n).astype(np.float32),
-        "jet3_pt":  np.random.uniform(0, 100, n).astype(np.float32),
-        "jet3_eta": np.random.uniform(-2.5, 2.5, n).astype(np.float32),
-        "jet3_phi": np.random.uniform(-np.pi, np.pi, n).astype(np.float32),
-        "jet3_b_tag": np.random.uniform(0, 1, n).astype(np.float32),
-        "jet4_pt":  np.zeros(n, dtype=np.float32),   # zero-padded 4th jet
-        "jet4_eta": np.zeros(n, dtype=np.float32),
-        "jet4_phi": np.zeros(n, dtype=np.float32),
-        "jet4_b_tag": np.zeros(n, dtype=np.float32),
-        "m_jj":   np.random.uniform(50, 500, n).astype(np.float32),
-        "m_jjj":  np.random.uniform(100, 800, n).astype(np.float32),
-        "m_lv":   np.random.uniform(30, 200, n).astype(np.float32),
-        "m_jlv":  np.random.uniform(100, 600, n).astype(np.float32),
-        "m_bb":   np.random.uniform(50, 300, n).astype(np.float32),
-        "m_wbb":  np.random.uniform(100, 500, n).astype(np.float32),
-        "m_wwbb": np.random.uniform(200, 1000, n).astype(np.float32),
-    })
+    return pd.DataFrame(
+        {
+            "label": np.random.randint(0, 2, n),
+            "lepton_pt": np.random.uniform(25, 200, n).astype(np.float32),
+            "lepton_eta": np.random.uniform(-2.4, 2.4, n).astype(np.float32),
+            "lepton_phi": np.random.uniform(-np.pi, np.pi, n).astype(np.float32),
+            "missing_energy_magnitude": np.random.uniform(20, 300, n).astype(np.float32),
+            "missing_energy_phi": np.random.uniform(-np.pi, np.pi, n).astype(np.float32),
+            "jet1_pt": np.random.uniform(30, 300, n).astype(np.float32),
+            "jet1_eta": np.random.uniform(-2.5, 2.5, n).astype(np.float32),
+            "jet1_phi": np.random.uniform(-np.pi, np.pi, n).astype(np.float32),
+            "jet1_b_tag": np.random.uniform(0, 1, n).astype(np.float32),
+            "jet2_pt": np.random.uniform(30, 200, n).astype(np.float32),
+            "jet2_eta": np.random.uniform(-2.5, 2.5, n).astype(np.float32),
+            "jet2_phi": np.random.uniform(-np.pi, np.pi, n).astype(np.float32),
+            "jet2_b_tag": np.random.uniform(0, 1, n).astype(np.float32),
+            "jet3_pt": np.random.uniform(0, 100, n).astype(np.float32),
+            "jet3_eta": np.random.uniform(-2.5, 2.5, n).astype(np.float32),
+            "jet3_phi": np.random.uniform(-np.pi, np.pi, n).astype(np.float32),
+            "jet3_b_tag": np.random.uniform(0, 1, n).astype(np.float32),
+            "jet4_pt": np.zeros(n, dtype=np.float32),  # zero-padded 4th jet
+            "jet4_eta": np.zeros(n, dtype=np.float32),
+            "jet4_phi": np.zeros(n, dtype=np.float32),
+            "jet4_b_tag": np.zeros(n, dtype=np.float32),
+            "m_jj": np.random.uniform(50, 500, n).astype(np.float32),
+            "m_jjj": np.random.uniform(100, 800, n).astype(np.float32),
+            "m_lv": np.random.uniform(30, 200, n).astype(np.float32),
+            "m_jlv": np.random.uniform(100, 600, n).astype(np.float32),
+            "m_bb": np.random.uniform(50, 300, n).astype(np.float32),
+            "m_wbb": np.random.uniform(100, 500, n).astype(np.float32),
+            "m_wwbb": np.random.uniform(200, 1000, n).astype(np.float32),
+        }
+    )
 
 
 # ─── Invariant mass tests ─────────────────────────────────────────────────────
+
 
 class TestInvariantMass:
 
@@ -81,8 +84,14 @@ class TestInvariantMass:
         # For identical massless particles, the 4-vector sum doubles everything
         # m_inv = sqrt((2E)² - (2p)²) = 0 for massless (E=|p|)
         m = invariant_mass(
-            pt1=np.array([50.0]), eta1=np.array([0.0]), phi1=np.array([0.0]), m1=np.array([0.0]),
-            pt2=np.array([50.0]), eta2=np.array([0.0]), phi2=np.array([0.0]), m2=np.array([0.0]),
+            pt1=np.array([50.0]),
+            eta1=np.array([0.0]),
+            phi1=np.array([0.0]),
+            m1=np.array([0.0]),
+            pt2=np.array([50.0]),
+            eta2=np.array([0.0]),
+            phi2=np.array([0.0]),
+            m2=np.array([0.0]),
         )
         assert float(m[0]) < 1e-3, f"Expected ~0, got {m[0]}"
 
@@ -93,19 +102,25 @@ class TestInvariantMass:
         Invariant mass should be ≈ 2 * pT (for massless limit at η=0, Δφ=π).
         For M_Z = 91.2 GeV: pT ≈ 45.6 GeV each.
         """
-        m_z = 91.2    # GeV
+        m_z = 91.2  # GeV
         pt = m_z / 2  # back-to-back, η=0
         m_mu = 0.106  # muon mass in GeV
 
         m_inv = invariant_mass(
-            pt1=np.array([pt]), eta1=np.array([0.0]), phi1=np.array([0.0]), m1=np.array([m_mu]),
-            pt2=np.array([pt]), eta2=np.array([0.0]), phi2=np.array([np.pi]), m2=np.array([m_mu]),
+            pt1=np.array([pt]),
+            eta1=np.array([0.0]),
+            phi1=np.array([0.0]),
+            m1=np.array([m_mu]),
+            pt2=np.array([pt]),
+            eta2=np.array([0.0]),
+            phi2=np.array([np.pi]),
+            m2=np.array([m_mu]),
         )
         # At η=0, back-to-back: M = 2 * sqrt(pT² + m_mu²) ≈ 2*pT for pT >> m_mu
         expected = 2 * np.sqrt(pt**2 + m_mu**2)
-        assert abs(float(m_inv[0]) - expected) < 0.5, (
-            f"Expected ~{expected:.1f} GeV, got {m_inv[0]:.1f} GeV"
-        )
+        assert (
+            abs(float(m_inv[0]) - expected) < 0.5
+        ), f"Expected ~{expected:.1f} GeV, got {m_inv[0]:.1f} GeV"
 
     def test_invariant_mass_positive(self):
         """Invariant mass is always non-negative."""
@@ -113,10 +128,14 @@ class TestInvariantMass:
         rng = np.random.default_rng(0)
         pt1 = rng.uniform(10, 200, n)
         m_inv = invariant_mass(
-            pt1=pt1, eta1=rng.uniform(-3, 3, n), phi1=rng.uniform(-np.pi, np.pi, n),
+            pt1=pt1,
+            eta1=rng.uniform(-3, 3, n),
+            phi1=rng.uniform(-np.pi, np.pi, n),
             m1=rng.uniform(0, 5, n),
-            pt2=rng.uniform(10, 200, n), eta2=rng.uniform(-3, 3, n),
-            phi2=rng.uniform(-np.pi, np.pi, n), m2=rng.uniform(0, 5, n),
+            pt2=rng.uniform(10, 200, n),
+            eta2=rng.uniform(-3, 3, n),
+            phi2=rng.uniform(-np.pi, np.pi, n),
+            m2=rng.uniform(0, 5, n),
         )
         assert (m_inv >= 0).all(), "Invariant mass must be non-negative"
 
@@ -125,31 +144,40 @@ class TestInvariantMass:
         n = 500
         rng = np.random.default_rng(1)
         result = invariant_mass(
-            rng.uniform(10, 100, n), rng.uniform(-2, 2, n),
-            rng.uniform(-np.pi, np.pi, n), np.zeros(n),
-            rng.uniform(10, 100, n), rng.uniform(-2, 2, n),
-            rng.uniform(-np.pi, np.pi, n), np.zeros(n),
+            rng.uniform(10, 100, n),
+            rng.uniform(-2, 2, n),
+            rng.uniform(-np.pi, np.pi, n),
+            np.zeros(n),
+            rng.uniform(10, 100, n),
+            rng.uniform(-2, 2, n),
+            rng.uniform(-np.pi, np.pi, n),
+            np.zeros(n),
         )
         assert result.shape == (n,), f"Expected shape ({n},), got {result.shape}"
 
 
 # ─── ΔR tests ─────────────────────────────────────────────────────────────────
 
+
 class TestDeltaR:
 
     def test_identical_particles_zero(self):
         """ΔR = 0 for identical particle directions."""
         dr = delta_r(
-            eta1=np.array([1.5]), phi1=np.array([0.3]),
-            eta2=np.array([1.5]), phi2=np.array([0.3]),
+            eta1=np.array([1.5]),
+            phi1=np.array([0.3]),
+            eta2=np.array([1.5]),
+            phi2=np.array([0.3]),
         )
         assert abs(float(dr[0])) < 1e-6, f"Expected 0, got {dr[0]}"
 
     def test_known_delta_r(self):
         """ΔR = sqrt(Δη² + Δφ²) for simple case."""
         dr = delta_r(
-            eta1=np.array([1.0]), phi1=np.array([0.0]),
-            eta2=np.array([0.0]), phi2=np.array([0.0]),
+            eta1=np.array([1.0]),
+            phi1=np.array([0.0]),
+            eta2=np.array([0.0]),
+            phi2=np.array([0.0]),
         )
         assert abs(float(dr[0]) - 1.0) < 1e-5, f"Expected 1.0, got {dr[0]}"
 
@@ -157,26 +185,31 @@ class TestDeltaR:
         """ΔR correctly wraps Δφ across the ±π boundary."""
         # phi1 = -π + 0.1, phi2 = π - 0.1: should be |Δφ| = 0.2, not ≈ 2π - 0.2
         dr = delta_r(
-            eta1=np.array([0.0]), phi1=np.array([-np.pi + 0.1]),
-            eta2=np.array([0.0]), phi2=np.array([np.pi - 0.1]),
+            eta1=np.array([0.0]),
+            phi1=np.array([-np.pi + 0.1]),
+            eta2=np.array([0.0]),
+            phi2=np.array([np.pi - 0.1]),
         )
         expected = 0.2  # Correct wrapped Δφ
-        assert abs(float(dr[0]) - expected) < 1e-4, (
-            f"Expected ΔR ≈ {expected:.3f} (with wrapping), got {dr[0]:.4f}"
-        )
+        assert (
+            abs(float(dr[0]) - expected) < 1e-4
+        ), f"Expected ΔR ≈ {expected:.3f} (with wrapping), got {dr[0]:.4f}"
 
     def test_delta_r_non_negative(self):
         """ΔR is always non-negative."""
         n = 1000
         rng = np.random.default_rng(2)
         dr = delta_r(
-            rng.uniform(-3, 3, n), rng.uniform(-np.pi, np.pi, n),
-            rng.uniform(-3, 3, n), rng.uniform(-np.pi, np.pi, n),
+            rng.uniform(-3, 3, n),
+            rng.uniform(-np.pi, np.pi, n),
+            rng.uniform(-3, 3, n),
+            rng.uniform(-np.pi, np.pi, n),
         )
         assert (dr >= 0).all(), "ΔR must be non-negative"
 
 
 # ─── Transverse mass tests ─────────────────────────────────────────────────────
+
 
 class TestTransverseMass:
 
@@ -200,25 +233,32 @@ class TestTransverseMass:
         pt_lep = np.array([45.0])
         met = np.array([45.0])
         mt_back = transverse_mass(
-            lepton_pt=pt_lep, lepton_phi=np.array([0.0]),
-            met=met, met_phi=np.array([np.pi]),
+            lepton_pt=pt_lep,
+            lepton_phi=np.array([0.0]),
+            met=met,
+            met_phi=np.array([np.pi]),
         )
         mt_collinear = transverse_mass(
-            lepton_pt=pt_lep, lepton_phi=np.array([0.0]),
-            met=met, met_phi=np.array([0.0]),
+            lepton_pt=pt_lep,
+            lepton_phi=np.array([0.0]),
+            met=met,
+            met_phi=np.array([0.0]),
         )
         assert mt_back[0] > mt_collinear[0], "M_T should be larger when back-to-back"
 
     def test_mt_collinear_is_zero(self):
         """M_T = 0 when lepton and MET are collinear (Δφ = 0)."""
         mt = transverse_mass(
-            lepton_pt=np.array([50.0]), lepton_phi=np.array([0.0]),
-            met=np.array([50.0]), met_phi=np.array([0.0]),
+            lepton_pt=np.array([50.0]),
+            lepton_phi=np.array([0.0]),
+            met=np.array([50.0]),
+            met_phi=np.array([0.0]),
         )
         assert abs(float(mt[0])) < 1e-4, f"Expected 0, got {mt[0]}"
 
 
 # ─── HT tests ─────────────────────────────────────────────────────────────────
+
 
 class TestHTScalar:
 
@@ -245,6 +285,7 @@ class TestHTScalar:
 
 # ─── Rapidity tests ────────────────────────────────────────────────────────────
 
+
 class TestRapidity:
 
     def test_rapidity_symmetric_particle_at_90_degrees(self):
@@ -268,12 +309,13 @@ class TestRapidity:
         pz_bwd = np.array([-50.0])
         y_fwd = rapidity(E, pz_fwd)
         y_bwd = rapidity(E, pz_bwd)
-        assert abs(float(y_fwd[0]) + float(y_bwd[0])) < 1e-5, (
-            "Rapidity should be antisymmetric: y(pz) = -y(-pz)"
-        )
+        assert (
+            abs(float(y_fwd[0]) + float(y_bwd[0])) < 1e-5
+        ), "Rapidity should be antisymmetric: y(pz) = -y(-pz)"
 
 
 # ─── Centrality tests ──────────────────────────────────────────────────────────
+
 
 class TestCentrality:
 
@@ -291,6 +333,7 @@ class TestCentrality:
 
 
 # ─── High-level feature builder tests ─────────────────────────────────────────
+
 
 class TestHighLevelFeatureBuilder:
 
@@ -314,8 +357,10 @@ class TestHighLevelFeatureBuilder:
         result = builder.build(sample_df)
 
         manual_ht = (
-            sample_df["jet1_pt"] + sample_df["jet2_pt"]
-            + sample_df["jet3_pt"] + sample_df["jet4_pt"]
+            sample_df["jet1_pt"]
+            + sample_df["jet2_pt"]
+            + sample_df["jet3_pt"]
+            + sample_df["jet4_pt"]
         ).values
         computed_ht = result["ht"].values
         np.testing.assert_allclose(computed_ht, manual_ht, rtol=1e-4)
@@ -334,6 +379,7 @@ class TestHighLevelFeatureBuilder:
 
 
 # ─── 4-vector component tests ─────────────────────────────────────────────────
+
 
 class TestFourVectorComponents:
 
@@ -358,6 +404,7 @@ class TestFourVectorComponents:
 
 # ─── Azimuthal angle difference tests ─────────────────────────────────────────
 
+
 class TestAzimuthalAngleDifference:
 
     def test_same_phi_returns_zero(self):
@@ -379,6 +426,7 @@ class TestAzimuthalAngleDifference:
 
 
 # ─── MET significance tests ────────────────────────────────────────────────────
+
 
 class TestMETSignificance:
 

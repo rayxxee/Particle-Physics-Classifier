@@ -70,14 +70,13 @@ class GNNTrainer:
         """
         import torch
         import torch.nn as nn
-        from sklearn.metrics import roc_auc_score
 
-        from src.models.base_model import BaseModel
         from src.models.gnn.model import EdgeConvNet
         from src.utils.device_utils import get_device, is_amp_supported
 
         try:
             from torch_geometric.loader import DataLoader
+
             has_pyg = True
         except ImportError:
             has_pyg = False
@@ -91,9 +90,15 @@ class GNNTrainer:
         log.info("GNN training device", device=str(device))
 
         # ── Prepare data ──────────────────────────────────────────────────────
-        X_tr_np = gnn_model._to_numpy(X_train) if X_train.ndim != 3 else np.asarray(X_train, dtype=np.float32)
+        X_tr_np = (
+            gnn_model._to_numpy(X_train)
+            if X_train.ndim != 3
+            else np.asarray(X_train, dtype=np.float32)
+        )
         y_tr_np = gnn_model._to_numpy_1d(y_train)
-        X_v_np = gnn_model._to_numpy(X_val) if X_val.ndim != 3 else np.asarray(X_val, dtype=np.float32)
+        X_v_np = (
+            gnn_model._to_numpy(X_val) if X_val.ndim != 3 else np.asarray(X_val, dtype=np.float32)
+        )
         y_v_np = gnn_model._to_numpy_1d(y_val)
 
         # Reshape flat → 3D
@@ -117,7 +122,10 @@ class GNNTrainer:
                 num_workers=cfg.num_workers,
             )
         else:
-            def _make_pure_batches(X_3d: np.ndarray, y_arr: np.ndarray, bs: int, shuffle: bool) -> list[Any]:
+
+            def _make_pure_batches(
+                X_3d: np.ndarray, y_arr: np.ndarray, bs: int, shuffle: bool
+            ) -> list[Any]:
                 idx = np.arange(len(X_3d))
                 if shuffle:
                     np.random.shuffle(idx)
@@ -170,15 +178,23 @@ class GNNTrainer:
         no_improve = 0
 
         history: dict[str, list] = {
-            "train_loss": [], "val_loss": [], "train_auc": [], "val_auc": []
+            "train_loss": [],
+            "val_loss": [],
+            "train_auc": [],
+            "val_auc": [],
         }
         t_start = time.time()
 
         for epoch in range(1, cfg.epochs + 1):
             # ─ Train epoch ─
             train_loss, train_auc = self._train_epoch(
-                net, train_loader, optimizer, criterion, device,
-                scaler=scaler, grad_clip=cfg.gradient_clip_val,
+                net,
+                train_loader,
+                optimizer,
+                criterion,
+                device,
+                scaler=scaler,
+                grad_clip=cfg.gradient_clip_val,
             )
 
             # ─ Val epoch ─
@@ -382,7 +398,9 @@ class GNNTrainer:
     @staticmethod
     def _set_seed(seed: int) -> None:
         import random
+
         import torch
+
         random.seed(seed)
         np.random.seed(seed)
         torch.manual_seed(seed)

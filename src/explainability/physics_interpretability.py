@@ -4,10 +4,8 @@ Map SHAP feature importances back to High Energy Physics (HEP) domain explanatio
 
 from __future__ import annotations
 
-from typing import Dict, List
-
 # Physics descriptions for all 28 UCI HIGGS features + 7 derived kinematic features
-PHYSICS_DESCRIPTIONS: Dict[str, str] = {
+PHYSICS_DESCRIPTIONS: dict[str, str] = {
     # ── 21 Low-Level Detector Features ────────────────────────────────────────
     "lepton_pt": "Transverse momentum of the primary lepton (e/μ). High pT suggests decay of a heavy parent particle (W, Z, or Higgs).",
     "lepton_eta": "Pseudorapidity of the primary lepton. Central leptons (|η| < 2.4) characterize hard-scattering signal topologies.",
@@ -51,9 +49,9 @@ PHYSICS_DESCRIPTIONS: Dict[str, str] = {
 
 def interpret_shap_physics(
     shap_values: dict[str, float],
-    feature_names: List[str],
+    feature_names: list[str],
     top_k: int = 3,
-) -> List[str]:
+) -> list[str]:
     """
     Map top SHAP features back to human-readable HEP physics explanations.
     """
@@ -68,6 +66,8 @@ def interpret_shap_physics(
         val = float(shap_values.get(f, 0.0))
         direction = "signal-like" if val > 0 else "background-like"
         desc = PHYSICS_DESCRIPTIONS.get(f, f"Feature {f} contributes to the event score.")
-        explanations.append(f"**{f}** ({val:+.4f}) pushed the prediction towards {direction}. {desc}")
+        explanations.append(
+            f"**{f}** ({val:+.4f}) pushed the prediction towards {direction}. {desc}"
+        )
 
     return explanations

@@ -27,10 +27,9 @@ Usage (Python):
 from __future__ import annotations
 
 import argparse
-import logging
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING
 
 import numpy as np
 import optuna
@@ -42,6 +41,9 @@ from optuna.samplers import TPESampler
 # collection when torch initialises the CUDA runtime).
 from src.utils.logging_config import get_logger
 
+if TYPE_CHECKING:
+    from src.models.mlp.config import MLPConfig
+
 log = get_logger(__name__)
 
 # Silence Optuna's verbose logging — we use our own structured logger.
@@ -49,6 +51,7 @@ optuna.logging.set_verbosity(optuna.logging.WARNING)
 
 
 # ─── HPO configuration ────────────────────────────────────────────────────────
+
 
 @dataclass
 class HPOConfig:
@@ -76,6 +79,7 @@ class HPOConfig:
         save_best_config:    Path to save best config as YAML. None = skip.
         mlflow_experiment:   MLflow experiment for trial logging. None = skip.
     """
+
     n_trials: int = 50
     n_epochs_per_trial: int = 30
     early_stopping_patience: int = 7
@@ -87,20 +91,17 @@ class HPOConfig:
     pruning_interval: int = 1
     seed: int = 42
     n_layers_range: tuple[int, int] = (2, 5)
-    hidden_dim_choices: list[int] = field(
-        default_factory=lambda: [64, 128, 256, 512, 1024]
-    )
+    hidden_dim_choices: list[int] = field(default_factory=lambda: [64, 128, 256, 512, 1024])
     lr_range: tuple[float, float] = (1e-4, 1e-2)
     wd_range: tuple[float, float] = (1e-6, 1e-2)
-    batch_size_choices: list[int] = field(
-        default_factory=lambda: [512, 1024, 2048, 4096]
-    )
+    batch_size_choices: list[int] = field(default_factory=lambda: [512, 1024, 2048, 4096])
     dropout_range: tuple[float, float] = (0.0, 0.5)
     save_best_config: str | None = None
     mlflow_experiment: str | None = "mlp_hpo"
 
 
 # ─── Optuna objective ─────────────────────────────────────────────────────────
+
 
 class _MLPObjective:
     """
@@ -137,8 +138,10 @@ class _MLPObjective:
         model = MLPModel(cfg)
         try:
             val_auc = model.fit(
-                self.X_train, self.y_train,
-                self.X_val, self.y_val,
+                self.X_train,
+                self.y_train,
+                self.X_val,
+                self.y_val,
                 optuna_trial=trial,
             )
         except optuna.TrialPruned:
@@ -152,6 +155,7 @@ class _MLPObjective:
     def _suggest_config(self, trial: optuna.Trial):
         """Map Optuna suggestions → MLPConfig."""
         from src.models.mlp.config import MLPConfig
+
         cfg = self.hpo_cfg
 
         # Architecture
@@ -190,12 +194,13 @@ class _MLPObjective:
             early_stopping=True,
             early_stopping_patience=cfg.early_stopping_patience,
             early_stopping_monitor="val_auc",
-            mixed_precision=False,   # disable AMP during HPO for reproducibility
+            mixed_precision=False,  # disable AMP during HPO for reproducibility
             seed=cfg.seed + trial.number,
         )
 
 
 # ─── Main optimizer class ─────────────────────────────────────────────────────
+
 
 class MLPOptimizer:
     """
@@ -335,6 +340,7 @@ class MLPOptimizer:
     def _trial_to_config(self, trial: optuna.Trial, input_dim: int):
         """Reconstruct the MLPConfig from an Optuna Trial's param dict."""
         from src.models.mlp.config import MLPConfig
+
         p = trial.params
         cfg = self.config
 
@@ -347,7 +353,7 @@ class MLPOptimizer:
             hidden_dims=hidden_dims,
             dropout_rates=dropout_rates,
             batch_norm=p.get("batch_norm", True),
-            epochs=100,                        # full epochs for final retraining
+            epochs=100,  # full epochs for final retraining
             batch_size=p["batch_size"],
             learning_rate=p["lr"],
             weight_decay=p["weight_decay"],
@@ -363,6 +369,7 @@ class MLPOptimizer:
     def _save_best_config(self, path: str) -> None:
         """Save best config to YAML for reproducibility."""
         import yaml
+
         save_path = Path(path)
         save_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -418,19 +425,20 @@ class MLPOptimizer:
 
 # ─── CLI entry point ──────────────────────────────────────────────────────────
 
+
 def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="MLP Hyperparameter Optimization")
     parser.add_argument("--n-trials", type=int, default=50)
     parser.add_argument("--n-epochs-per-trial", type=int, default=30)
     parser.add_argument("--study-name", type=str, default="mlp_hpo")
-    parser.add_argument("--storage", type=str, default=None,
-                        help="SQLite URL e.g. sqlite:///optuna.db")
-    parser.add_argument("--data-version", type=str, default=None,
-                        help="ETL version hash to load from feature store")
-    parser.add_argument("--feature-store-dir", type=str,
-                        default="data/processed/feature_store")
-    parser.add_argument("--save-best-config", type=str,
-                        default="configs/mlp_best.yaml")
+    parser.add_argument(
+        "--storage", type=str, default=None, help="SQLite URL e.g. sqlite:///optuna.db"
+    )
+    parser.add_argument(
+        "--data-version", type=str, default=None, help="ETL version hash to load from feature store"
+    )
+    parser.add_argument("--feature-store-dir", type=str, default="data/processed/feature_store")
+    parser.add_argument("--save-best-config", type=str, default="configs/mlp_best.yaml")
     parser.add_argument("--mlflow-experiment", type=str, default="mlp_hpo")
     parser.add_argument("--seed", type=int, default=42)
     return parser.parse_args()
@@ -440,7 +448,6 @@ def main() -> None:
     args = _parse_args()
 
     from src.features.feature_store import FeatureConfig, FeatureStore
-    from src.ingestion.etl_pipeline import ETLConfig, ETLPipeline
 
     log.info("Loading data for HPO")
 
@@ -465,8 +472,10 @@ def main() -> None:
 
     optimizer = MLPOptimizer(hpo_cfg)
     best_cfg = optimizer.run(
-        X_train.values, y_train.values,
-        X_val.values, y_val.values,
+        X_train.values,
+        y_train.values,
+        X_val.values,
+        y_val.values,
     )
 
     print("\n=== Best Config ===")

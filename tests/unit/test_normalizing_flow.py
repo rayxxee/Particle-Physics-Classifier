@@ -1,4 +1,5 @@
 import numpy as np
+
 from src.models.normalizing_flow.config import NormalizingFlowConfig
 from src.models.normalizing_flow.model import NormalizingFlowModel
 

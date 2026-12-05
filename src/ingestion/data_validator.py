@@ -13,13 +13,12 @@ Usage:
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pandas as pd
 import pandera.pandas as pa
-from pandera.pandas import Column, DataFrameSchema, Check
+from pandera.pandas import Check, Column, DataFrameSchema
 
 from src.utils.logging_config import get_logger
 
@@ -27,6 +26,7 @@ log = get_logger(__name__)
 
 
 # ─── HIGGS Dataset Schema ────────────────────────────────────────────────────
+
 
 def _build_higgs_schema() -> DataFrameSchema:
     """Build the Pandera schema for the HIGGS dataset."""
@@ -45,15 +45,9 @@ def _build_higgs_schema() -> DataFrameSchema:
                 nullable=False,
             ),
             # ── Lepton kinematics ─────────────────────────────────────────────
-            "lepton_pt": Column(
-                float, checks=[in_range(0.0, 2000.0), no_inf()], nullable=False
-            ),
-            "lepton_eta": Column(
-                float, checks=[in_range(-6.0, 6.0), no_inf()], nullable=False
-            ),
-            "lepton_phi": Column(
-                float, checks=[in_range(-4.0, 4.0), no_inf()], nullable=False
-            ),
+            "lepton_pt": Column(float, checks=[in_range(0.0, 2000.0), no_inf()], nullable=False),
+            "lepton_eta": Column(float, checks=[in_range(-6.0, 6.0), no_inf()], nullable=False),
+            "lepton_phi": Column(float, checks=[in_range(-4.0, 4.0), no_inf()], nullable=False),
             # ── MET ───────────────────────────────────────────────────────────
             "missing_energy_magnitude": Column(
                 float, checks=[in_range(0.0, 5000.0), no_inf()], nullable=False
@@ -65,25 +59,37 @@ def _build_higgs_schema() -> DataFrameSchema:
             **{
                 col: Column(float, checks=[in_range(0.0, 5000.0), no_inf()], nullable=False)
                 for col in [
-                    "jet1_pt", "jet2_pt", "jet3_pt", "jet4_pt",
+                    "jet1_pt",
+                    "jet2_pt",
+                    "jet3_pt",
+                    "jet4_pt",
                 ]
             },
             **{
                 col: Column(float, checks=[in_range(-6.0, 6.0), no_inf()], nullable=False)
                 for col in [
-                    "jet1_eta", "jet2_eta", "jet3_eta", "jet4_eta",
+                    "jet1_eta",
+                    "jet2_eta",
+                    "jet3_eta",
+                    "jet4_eta",
                 ]
             },
             **{
                 col: Column(float, checks=[in_range(-4.0, 4.0), no_inf()], nullable=False)
                 for col in [
-                    "jet1_phi", "jet2_phi", "jet3_phi", "jet4_phi",
+                    "jet1_phi",
+                    "jet2_phi",
+                    "jet3_phi",
+                    "jet4_phi",
                 ]
             },
             **{
                 col: Column(float, checks=[in_range(0.0, 10.0), no_inf()], nullable=False)
                 for col in [
-                    "jet1_b_tag", "jet2_b_tag", "jet3_b_tag", "jet4_b_tag",
+                    "jet1_b_tag",
+                    "jet2_b_tag",
+                    "jet3_b_tag",
+                    "jet4_b_tag",
                 ]
             },
             # ── High-level features (invariant masses) ────────────────────────
@@ -107,6 +113,7 @@ def _build_higgs_schema() -> DataFrameSchema:
 
 
 # ─── Validator class ─────────────────────────────────────────────────────────
+
 
 class HiggsValidator:
     """

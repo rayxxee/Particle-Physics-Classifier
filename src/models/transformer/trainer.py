@@ -158,15 +158,23 @@ class TransformerTrainer:
         no_improve = 0
 
         history: dict[str, list] = {
-            "train_loss": [], "val_loss": [], "train_auc": [], "val_auc": []
+            "train_loss": [],
+            "val_loss": [],
+            "train_auc": [],
+            "val_auc": [],
         }
         t_start = time.time()
 
         for epoch in range(1, cfg.epochs + 1):
             # ─ Train ─
             train_loss, train_auc = self._train_epoch(
-                net, train_loader, optimizer, criterion, device,
-                scaler=scaler, grad_clip=cfg.gradient_clip_val,
+                net,
+                train_loader,
+                optimizer,
+                criterion,
+                device,
+                scaler=scaler,
+                grad_clip=cfg.gradient_clip_val,
             )
 
             # ─ Validate ─
@@ -325,7 +333,9 @@ class TransformerTrainer:
     @staticmethod
     def _set_seed(seed: int) -> None:
         import random
+
         import torch
+
         random.seed(seed)
         np.random.seed(seed)
         torch.manual_seed(seed)

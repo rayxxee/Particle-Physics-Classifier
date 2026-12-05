@@ -63,13 +63,13 @@ class HighLevelFeatureBuilder:
 
     # Columns this builder adds to the DataFrame
     DERIVED_COLUMNS = [
-        "transverse_mass_lv",    # M_T(lepton, MET)
-        "delta_r_lepton_jet1",   # ΔR(lepton, jet1)
-        "delta_r_jet1_jet2",     # ΔR(jet1, jet2)
+        "transverse_mass_lv",  # M_T(lepton, MET)
+        "delta_r_lepton_jet1",  # ΔR(lepton, jet1)
+        "delta_r_jet1_jet2",  # ΔR(jet1, jet2)
         "delta_phi_lepton_met",  # |Δφ|(lepton, MET)
-        "ht",                    # Scalar H_T
-        "met_significance",      # MET / √H_T
-        "centrality",            # H_T / E_total (approximated)
+        "ht",  # Scalar H_T
+        "met_significance",  # MET / √H_T
+        "centrality",  # H_T / E_total (approximated)
     ]
 
     def __init__(

@@ -54,6 +54,7 @@ log = get_logger(__name__)
 
 # ─── PyTorch module (lazy imports inside class) ───────────────────────────────
 
+
 class EdgeConvNet:
     """
     Wrapper around the PyTorch Geometric EdgeConv network.
@@ -68,9 +69,8 @@ class EdgeConvNet:
 
         try:
             from torch_geometric.nn import EdgeConv, global_mean_pool
-            has_pyg = True
+
         except ImportError:
-            has_pyg = False
 
             class EdgeConv(nn.Module):  # type: ignore[no-redef]
                 """Pure-PyTorch EdgeConv matching PyG state_dict keys (`nn.*`)."""
@@ -148,16 +148,20 @@ class EdgeConvNet:
                 head_layers: list[nn.Module] = []
                 h_in = in_dim
                 for h_dim in cfg.mlp_head_dims:
-                    head_layers.extend([
-                        nn.Linear(h_in, h_dim),
-                        nn.ReLU(inplace=True),
-                        nn.Dropout(p=cfg.dropout),
-                    ])
+                    head_layers.extend(
+                        [
+                            nn.Linear(h_in, h_dim),
+                            nn.ReLU(inplace=True),
+                            nn.Dropout(p=cfg.dropout),
+                        ]
+                    )
                     h_in = h_dim
-                head_layers.extend([
-                    nn.Linear(h_in, 1),
-                    nn.Sigmoid(),
-                ])
+                head_layers.extend(
+                    [
+                        nn.Linear(h_in, 1),
+                        nn.Sigmoid(),
+                    ]
+                )
                 self.head = nn.Sequential(*head_layers)
 
             def forward(self, x: Any, edge_index: Any, batch: Any) -> Any:
@@ -233,6 +237,7 @@ class EdgeConvNet:
 
 # ─── GNNModel (BaseModel interface) ──────────────────────────────────────────
 
+
 class GNNModel(BaseModel):
     """
     EdgeConv GNN for particle physics event classification.
@@ -303,12 +308,14 @@ class GNNModel(BaseModel):
 
         self._is_fitted = True
         self._fit_time_s = history.get("fit_time_s")
-        self._metadata.update({
-            "best_val_auc": history.get("best_val_auc"),
-            "best_epoch": history.get("best_epoch"),
-            "n_parameters": self._net.n_parameters() if self._net else None,
-            "history": history,
-        })
+        self._metadata.update(
+            {
+                "best_val_auc": history.get("best_val_auc"),
+                "best_epoch": history.get("best_epoch"),
+                "n_parameters": self._net.n_parameters() if self._net else None,
+                "history": history,
+            }
+        )
 
         return history.get("best_val_auc", 0.0)
 
@@ -324,8 +331,6 @@ class GNNModel(BaseModel):
         """
         if not self._is_fitted or self._net is None:
             raise RuntimeError("GNNModel has not been fitted. Call .fit() first.")
-
-        import torch
 
         X_np = self._to_numpy(X) if X.ndim != 3 else np.asarray(X, dtype=np.float32)
         X_3d = self._reshape_input(X_np)
@@ -382,7 +387,7 @@ class GNNModel(BaseModel):
             )
 
             class _SimpleBatch(SimpleNamespace):
-                def to(self, device: Any) -> "_SimpleBatch":
+                def to(self, device: Any) -> _SimpleBatch:
                     self.x = self.x.to(device)
                     self.edge_index = self.edge_index.to(device)
                     self.batch = self.batch.to(device)

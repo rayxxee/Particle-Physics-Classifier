@@ -15,11 +15,10 @@ Run with:
 from __future__ import annotations
 
 import numpy as np
-import pytest
 from sklearn.metrics import roc_auc_score
 
-
 # ─── Helpers (inline — no dependency on evaluation module yet) ────────────────
+
 
 def signal_significance(s: float | np.ndarray, b: float | np.ndarray) -> float | np.ndarray:
     """Z = S / √B."""
@@ -40,6 +39,7 @@ def compute_auc(y_true: np.ndarray, y_scores: np.ndarray) -> float:
 
 
 # ─── AUC tests ────────────────────────────────────────────────────────────────
+
 
 class TestAUC:
 
@@ -79,9 +79,9 @@ class TestAUC:
         # Monotonic transform: square the scores
         auc_squared = compute_auc(y_true, y_scores**2)
 
-        assert abs(auc_original - auc_squared) < 1e-6, (
-            "AUC should be invariant to monotonic score transforms"
-        )
+        assert (
+            abs(auc_original - auc_squared) < 1e-6
+        ), "AUC should be invariant to monotonic score transforms"
 
     def test_auc_bounded_zero_to_one(self):
         """AUC is always in [0, 1]."""
@@ -103,6 +103,7 @@ class TestAUC:
 
 
 # ─── Signal significance tests ────────────────────────────────────────────────
+
 
 class TestSignalSignificance:
 
@@ -139,6 +140,7 @@ class TestSignalSignificance:
 
 # ─── Punzi FOM tests ──────────────────────────────────────────────────────────
 
+
 class TestPunziFOM:
 
     def test_known_value(self):
@@ -169,6 +171,7 @@ class TestPunziFOM:
 
 
 # ─── Background rejection curve tests ────────────────────────────────────────
+
 
 class TestBackgroundRejection:
 
@@ -210,6 +213,7 @@ class TestBackgroundRejection:
 
 
 # ─── Calibration tests ────────────────────────────────────────────────────────
+
 
 class TestCalibration:
 

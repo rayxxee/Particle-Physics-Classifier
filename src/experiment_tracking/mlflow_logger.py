@@ -26,8 +26,9 @@ from __future__ import annotations
 
 import contextlib
 import warnings
+from collections.abc import Generator
 from pathlib import Path
-from typing import Any, Generator
+from typing import Any
 
 import matplotlib
 import matplotlib.pyplot as plt
@@ -243,6 +244,7 @@ class MLflowLogger:
 
         try:
             import tempfile
+
             with tempfile.TemporaryDirectory() as tmp:
                 tmp_path = Path(tmp)
 
@@ -271,8 +273,13 @@ class MLflowLogger:
                     ax.plot(epochs, history["val_auc"], label="Val AUC", color="#10b981")
                     best_epoch = int(np.argmax(history["val_auc"])) + 1
                     best_auc = max(history["val_auc"])
-                    ax.axvline(x=best_epoch, color="#f59e0b", linestyle="--", alpha=0.7,
-                               label=f"Best epoch {best_epoch} (AUC={best_auc:.4f})")
+                    ax.axvline(
+                        x=best_epoch,
+                        color="#f59e0b",
+                        linestyle="--",
+                        alpha=0.7,
+                        label=f"Best epoch {best_epoch} (AUC={best_auc:.4f})",
+                    )
                     ax.set_xlabel("Epoch")
                     ax.set_ylabel("AUC-ROC")
                     ax.set_title("Training and Validation AUC")
@@ -310,6 +317,7 @@ class MLflowLogger:
 
         try:
             import tempfile
+
             fpr, tpr, _ = roc_curve(y_true, y_scores)
             auc = roc_auc_score(y_true, y_scores)
 

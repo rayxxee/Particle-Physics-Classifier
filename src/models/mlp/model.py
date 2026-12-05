@@ -211,17 +211,23 @@ class MLPModel(BaseModel):
 
         trainer = MLPTrainer(config=self.config)
         history = trainer.train(
-            self, X_train, y_train, X_val, y_val,
+            self,
+            X_train,
+            y_train,
+            X_val,
+            y_val,
             optuna_trial=optuna_trial,
         )
         self._is_fitted = True
         self._fit_time_s = history.get("fit_time_s")
-        self._metadata.update({
-            "best_val_auc": history.get("best_val_auc"),
-            "best_epoch": history.get("best_epoch"),
-            "n_parameters": self._net.n_parameters() if self._net else None,
-            "history": history,
-        })
+        self._metadata.update(
+            {
+                "best_val_auc": history.get("best_val_auc"),
+                "best_epoch": history.get("best_epoch"),
+                "n_parameters": self._net.n_parameters() if self._net else None,
+                "history": history,
+            }
+        )
         # Return best_val_auc so optimizer objective can use it directly
         return history.get("best_val_auc", 0.0)
 

@@ -129,11 +129,14 @@ class JetSubstructureCalculator:
         tau = 0.0
         for i in range(constituents.n_constituents):
             # Minimum ΔR to any of the N axes
-            dr_to_axes = np.array([
-                self._delta_r(constituents.eta[i], constituents.phi[i],
-                              axes_eta[k], axes_phi[k])
-                for k in range(len(axes_eta))
-            ])
+            dr_to_axes = np.array(
+                [
+                    self._delta_r(
+                        constituents.eta[i], constituents.phi[i], axes_eta[k], axes_phi[k]
+                    )
+                    for k in range(len(axes_eta))
+                ]
+            )
             min_dr = np.min(dr_to_axes)
             tau += constituents.pt[i] * (min_dr**beta)
 
@@ -220,8 +223,10 @@ class JetSubstructureCalculator:
             for i in range(constituents.n_constituents):
                 for j in range(i + 1, constituents.n_constituents):
                     dr = self._delta_r(
-                        constituents.eta[i], constituents.phi[i],
-                        constituents.eta[j], constituents.phi[j],
+                        constituents.eta[i],
+                        constituents.phi[i],
+                        constituents.eta[j],
+                        constituents.phi[j],
                     )
                     ecf += constituents.pt[i] * constituents.pt[j] * (dr**beta)
             return ecf / (pt_jet**2)
@@ -232,16 +237,22 @@ class JetSubstructureCalculator:
                 for j in range(i + 1, constituents.n_constituents):
                     for k in range(j + 1, constituents.n_constituents):
                         dr_ij = self._delta_r(
-                            constituents.eta[i], constituents.phi[i],
-                            constituents.eta[j], constituents.phi[j],
+                            constituents.eta[i],
+                            constituents.phi[i],
+                            constituents.eta[j],
+                            constituents.phi[j],
                         )
                         dr_ik = self._delta_r(
-                            constituents.eta[i], constituents.phi[i],
-                            constituents.eta[k], constituents.phi[k],
+                            constituents.eta[i],
+                            constituents.phi[i],
+                            constituents.eta[k],
+                            constituents.phi[k],
                         )
                         dr_jk = self._delta_r(
-                            constituents.eta[j], constituents.phi[j],
-                            constituents.eta[k], constituents.phi[k],
+                            constituents.eta[j],
+                            constituents.phi[j],
+                            constituents.eta[k],
+                            constituents.phi[k],
                         )
                         ecf += (
                             constituents.pt[i]

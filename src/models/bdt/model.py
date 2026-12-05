@@ -72,8 +72,7 @@ class BDTModel(BaseModel):
             return self._build_lightgbm()
         else:
             raise ValueError(
-                f"Unknown model_type: {self.config.model_type}. "
-                "Must be 'xgboost' or 'lightgbm'."
+                f"Unknown model_type: {self.config.model_type}. " "Must be 'xgboost' or 'lightgbm'."
             )
 
     def _build_xgboost(self) -> Any:
@@ -81,9 +80,7 @@ class BDTModel(BaseModel):
         try:
             import xgboost as xgb
         except ImportError as e:
-            raise ImportError(
-                "XGBoost not installed. Run: pip install xgboost"
-            ) from e
+            raise ImportError("XGBoost not installed. Run: pip install xgboost") from e
 
         # Try CUDA; fall back gracefully to CPU
         device = self._detect_device()
@@ -103,9 +100,7 @@ class BDTModel(BaseModel):
         try:
             import lightgbm as lgb
         except ImportError as e:
-            raise ImportError(
-                "LightGBM not installed. Run: pip install lightgbm"
-            ) from e
+            raise ImportError("LightGBM not installed. Run: pip install lightgbm") from e
 
         params = self.config.lightgbm_params()
         clf = lgb.LGBMClassifier(**params)
@@ -121,6 +116,7 @@ class BDTModel(BaseModel):
         """Return 'cuda' if a CUDA GPU is available, else 'cpu'."""
         try:
             import torch
+
             return "cuda" if torch.cuda.is_available() else "cpu"
         except ImportError:
             return "cpu"
@@ -171,6 +167,7 @@ class BDTModel(BaseModel):
             # LightGBM uses callbacks for early stopping
             try:
                 import lightgbm as lgb
+
                 fit_kwargs["callbacks"] = [
                     lgb.early_stopping(
                         stopping_rounds=self.config.early_stopping_rounds,
@@ -216,13 +213,15 @@ class BDTModel(BaseModel):
 
         self._is_fitted = True
         self._fit_time_s = fit_time
-        self._metadata.update({
-            "best_val_auc": best_val_auc,
-            "best_epoch": evals_history["best_epoch"],
-            "fit_time_s": fit_time,
-            "model_type": self.config.model_type,
-            "history": evals_history,
-        })
+        self._metadata.update(
+            {
+                "best_val_auc": best_val_auc,
+                "best_epoch": evals_history["best_epoch"],
+                "fit_time_s": fit_time,
+                "model_type": self.config.model_type,
+                "history": evals_history,
+            }
+        )
 
         log.info(
             "BDT training complete",
@@ -244,9 +243,7 @@ class BDTModel(BaseModel):
             1D float32 array of shape (n_events,), values in [0, 1].
         """
         if not self._is_fitted or self._clf is None:
-            raise RuntimeError(
-                f"{self.model_name} has not been fitted. Call .fit() first."
-            )
+            raise RuntimeError(f"{self.model_name} has not been fitted. Call .fit() first.")
         X_np = self._to_numpy(X)
         scores = self._clf.predict_proba(X_np)[:, 1]
         return scores.astype(np.float32)
